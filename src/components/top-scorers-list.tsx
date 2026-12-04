@@ -48,14 +48,14 @@ export async function TopScorersList({
   if (scorers.length === 0) return null;
 
   return (
-    <section aria-labelledby="top-scorers-heading" className={cn("h-full text-white", className)}>
+    <section aria-labelledby="top-scorers-heading" className={cn("flex-1 rounded-3xl bg-club-navy-light/55 bg-linear-to-br from-club-red/10 via-transparent px-4 py-5 text-white sm:px-6 sm:py-6", className)}>
       <div className="flex items-end justify-between gap-4 pb-5">
         <h3 id="top-scorers-heading" className="text-2xl font-semibold uppercase sm:text-3xl">Bombardieri</h3>
         <span className="pb-1 text-xs text-white/55 uppercase">Vārti</span>
       </div>
-      <ol className="border-t border-white/20">
+      <ol className="divide-y divide-white/10">
         {scorers.map((scorer, index) => (
-          <li key={scorer.id} className="flex items-center gap-3 border-b border-white/10 py-4 sm:gap-5">
+          <li key={scorer.id} className="flex items-center gap-3 py-4 last:pb-0 sm:gap-5">
             <span aria-label={`${index + 1}. vieta`} className={cn("w-8 shrink-0 text-2xl leading-none font-semibold tabular-nums sm:text-3xl", index === 0 ? "text-rose-300" : "text-white/35")}>{String(index + 1).padStart(2, "0")}</span>
             <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-xl bg-club-navy-light sm:h-28 sm:w-20">
               {scorer.photoUrl ? <Image src={scorer.photoUrl} alt="" fill sizes="80px" className="object-cover object-top" /> : <div className="flex h-full items-center justify-center"><UserRound className="size-8 text-white/30" strokeWidth={1} /></div>}

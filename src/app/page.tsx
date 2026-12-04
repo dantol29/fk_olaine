@@ -26,27 +26,29 @@ export default async function Home() {
       <main className="home-content bg-club-navy text-white">
         <h1 className="sr-only">FK Olaine — Olaines futbola klubs</h1>
         <Hero />
-        <HomeNews />
-        <HomeStandingsSection upcoming={<HomeUpcomingGames />} />
-        <section className="bg-club-navy px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
-          <div className="mx-auto max-w-[1600px] 2xl:max-w-[1920px]">
-            <HomeTeamsSection />
+        <div className="relative -mt-6 rounded-t-3xl bg-club-navy pt-6 sm:-mt-10 sm:rounded-t-[2.5rem] sm:pt-10">
+          <HomeNews />
+          <HomeStandingsSection upcoming={<HomeUpcomingGames />} />
+          <section className="bg-club-navy px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
+            <div className="mx-auto max-w-[1600px] 2xl:max-w-[1920px]">
+              <HomeTeamsSection />
+            </div>
+          </section>
+          <section className="bg-club-navy px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
+            <div className="mx-auto grid max-w-[1280px] gap-6 lg:grid-cols-2 lg:gap-10 2xl:max-w-[1600px]">
+              {poll ? <>
+                <div className="min-w-0 [container-type:inline-size]">{poll}</div>
+                <div className="flex min-w-0 flex-col gap-6"><UpcomingBirthdays /><TopScorersList /></div>
+              </> : <><UpcomingBirthdays /><TopScorersList /></>}
+            </div>
+          </section>
+          {/* Hidden per request — kept mounted (not removed) so it's a
+           *  one-line toggle to bring back. */}
+          <div className="hidden">
+            <BirthdaysSection />
           </div>
-        </section>
-        <section className="bg-club-navy px-6 py-12 sm:px-10 sm:py-16 lg:px-14">
-          <div className="mx-auto grid max-w-[1280px] gap-12 lg:grid-cols-2 lg:gap-16 2xl:max-w-[1600px]">
-            {poll ? <>
-              <div className="min-w-0 [container-type:inline-size]">{poll}</div>
-              <div className="flex min-w-0 flex-col gap-12"><UpcomingBirthdays /><TopScorersList /></div>
-            </> : <><UpcomingBirthdays /><TopScorersList /></>}
-          </div>
-        </section>
-        {/* Hidden per request — kept mounted (not removed) so it's a
-         *  one-line toggle to bring back. */}
-        <div className="hidden">
-          <BirthdaysSection />
+          <JoinTeamCta />
         </div>
-        <JoinTeamCta />
       </main>
       <SiteFooter />
     </>

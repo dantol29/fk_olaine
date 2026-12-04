@@ -77,7 +77,7 @@ export function HomeTeamsShowcase({ teams, className }: { teams: Teams; classNam
               </button>
               <div aria-hidden={index !== activeIndex} className={cn("absolute top-12 left-[86%] z-20 hidden items-start whitespace-nowrap transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none sm:flex", index === activeIndex ? "translate-x-0 opacity-100 delay-100 motion-reduce:delay-0" : "pointer-events-none translate-x-3 opacity-0")}>
                 <span className="text-[142px] leading-[0.82] font-semibold tracking-[0.02em] tabular-nums">{item.number ?? 10}</span>
-                <div className="ml-10 pt-2"><h3 className="text-3xl leading-none font-semibold uppercase">{item.name}</h3>{item.position && <p className="mt-2 text-base text-white/90">{item.position}</p>}<button type="button" tabIndex={index === activeIndex ? 0 : -1} onClick={() => setProfile(item)} className="mt-3 inline-flex min-h-10 items-center bg-white px-4 text-xs font-semibold text-club-navy uppercase hover:bg-white/80 focus-visible:outline-white">Profils</button></div>
+                <div className="ml-10 pt-2"><h3 className="text-3xl leading-none font-semibold uppercase">{item.name}</h3>{item.position && <p className="mt-2 text-base text-white/90">{item.position}</p>}<button type="button" tabIndex={index === activeIndex ? 0 : -1} onClick={() => setProfile(item)} className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-white px-4 text-xs font-semibold text-club-navy uppercase hover:bg-white/80 focus-visible:outline-white">Profils</button></div>
               </div>
             </div>
           </article>)}
@@ -86,7 +86,7 @@ export function HomeTeamsShowcase({ teams, className }: { teams: Teams; classNam
       </div>
       <div className="relative z-10 -mt-28 sm:hidden">
         <div key={selected.id} className="home-player-info-enter flex min-h-24 items-end gap-5"><span className="text-[78px] leading-[0.85] font-semibold tracking-[0.02em] tabular-nums">{selected.number ?? 10}</span><div className="min-w-0 pb-1"><h3 className="text-[27px] leading-tight font-semibold uppercase">{selected.name}</h3>{selected.position && <p className="mt-1 text-base text-white/85">{selected.position}</p>}</div></div>
-        <button type="button" onClick={() => setProfile(selected)} className="mt-5 grid min-h-12 w-full place-items-center border border-white text-sm font-semibold uppercase hover:bg-white hover:text-club-navy focus-visible:outline-white">Profils</button>
+        <button type="button" onClick={() => setProfile(selected)} className="mt-5 grid min-h-12 w-full place-items-center rounded-xl bg-white/10 text-sm font-semibold uppercase hover:bg-white/20 focus-visible:outline-white">Profils</button>
       </div>
     </> : <p className="py-12 text-sm text-white/60">Šīs komandas sastāvs drīzumā tiks papildināts.</p>}
     <PlayerInfoModal player={profile} onClose={() => setProfile(null)} />

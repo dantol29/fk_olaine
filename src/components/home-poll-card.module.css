@@ -21,13 +21,13 @@
 .dark .track { background: var(--club-navy-light); }
 .dark .fill:not([class*="bg-club-red"]) { background: #777; }
 .dark .footer { border-color: rgb(255 255 255 / .15); }
-.split { max-width: 1280px; display: grid; overflow: hidden; padding: 0; border: 1px solid rgb(255 255 255 / .15); border-radius: 1.5rem; background: var(--club-navy); color: white; grid-template-columns: 1fr 1fr; }
-.split .header { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; background: var(--club-navy-light); color: #fff; padding: 40px; }
+.split { max-width: 1280px; display: grid; overflow: hidden; padding: 0; border: 0; border-radius: 1.5rem; background: linear-gradient(140deg, rgb(201 0 53 / .10), transparent 60%), color-mix(in srgb, var(--club-navy-light) 55%, transparent); color: white; grid-template-columns: 1fr 1fr; }
+.split .header { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; color: #fff; padding: 40px; }
 .split .header h2 { font-size: clamp(24px, 2.5vw, 32px); line-height: 1.2; }
 .split .header .muted { color: rgb(255 255 255 / .55); }
 .split .body { padding: 32px 40px; }
 .split .body > :first-child { margin-top: 0; }
-.split .option { border: 1px solid rgb(255 255 255 / .2); color: white; padding-inline: 1rem; }
+.split .option { border-radius: .75rem; border: 1px solid rgb(255 255 255 / .2); color: white; padding-inline: 1rem; }
 .split .option input { accent-color: var(--club-red); }
 .split .option[data-selected] { background: rgb(255 255 255 / .1); border-color: white; }
 .split .option:hover { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .55); }

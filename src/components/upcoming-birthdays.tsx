@@ -11,15 +11,15 @@ export async function UpcomingBirthdays({ className }: { className?: string } = 
   if (birthdays.length === 0) return null;
 
   return (
-    <section aria-labelledby="upcoming-birthdays-heading" className={cn("h-full text-white", className)}>
+    <section aria-labelledby="upcoming-birthdays-heading" className={cn("flex-1 rounded-3xl bg-club-navy-light/55 bg-linear-to-br from-sky-400/10 via-transparent px-4 py-5 text-white sm:px-6 sm:py-6", className)}>
       <div className="flex items-end justify-between gap-4 pb-5">
         <h3 id="upcoming-birthdays-heading" className="text-2xl font-semibold uppercase sm:text-3xl">Dzimšanas dienas</h3>
       </div>
-      <ul className="border-t border-white/20">
+      <ul className="divide-y divide-white/10">
         {birthdays.map((player) => {
           const isToday = player.daysUntil === 0;
           return (
-            <li key={player.id} className="flex items-center gap-3 border-b border-white/10 py-4 sm:gap-5">
+            <li key={player.id} className="flex items-center gap-3 py-4 last:pb-0 sm:gap-5">
               <div className={cn("flex h-24 w-16 shrink-0 flex-col items-center justify-center sm:h-28 sm:w-20", isToday ? "text-rose-300" : "text-white")}>
                 <span className="text-3xl leading-none font-semibold tabular-nums sm:text-4xl">{String(player.birthDay).padStart(2, "0")}</span>
                 <span className="mt-2 text-xs uppercase">{birthdayMonths[player.birthMonth - 1]}</span>

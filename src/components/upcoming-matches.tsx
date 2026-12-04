@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 
 import { TeamLogo } from "@/components/game-fixture-card";
@@ -55,7 +55,7 @@ export function VideoLink() {
   return <a href="https://www.youtube.com/c/avanakeks/videos" target="_blank" rel="noopener noreferrer" className="flex min-h-16 items-center justify-center gap-3 px-4 text-sm text-white/80 hover:text-white hover:underline"><span>Kluba video</span><YouTubeIcon className="size-6 text-club-red" aria-hidden="true" /><span className="font-semibold">YouTube</span></a>;
 }
 
-export function UpcomingMatches({ games, leagues, completed = false, showFixtures = true }: { games: GameListItem[]; leagues: LeagueStandings[]; completed?: boolean; showFixtures?: boolean }) {
+export function UpcomingMatches({ games, leagues, completed = false, showFixtures = true, children }: { games: GameListItem[]; leagues: LeagueStandings[]; completed?: boolean; showFixtures?: boolean; children?: ReactNode }) {
   const next = games[0];
   const hasScore = (game: GameListItem) => game.homeScore != null && game.awayScore != null;
   const leagueFor = (game: GameListItem) => leagueForGame(game, leagues);
@@ -68,8 +68,8 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
 
   return (
     <>
-      <div className={cn("mx-auto max-w-[1280px]", showFixtures ? "mb-12" : "2xl:max-w-[1600px]")}>
-        <section aria-labelledby="match-banner-heading" className={cn("relative overflow-hidden rounded-3xl border border-white/10 bg-club-navy px-5 pt-6 text-white sm:px-8", !showFixtures && "shadow-[0_-6px_24px_rgba(11,22,38,0.16)] sm:shadow-none", completed ? "min-h-[260px] pb-8 sm:min-h-[320px] sm:pb-10" : "pb-10 sm:pb-16")}>
+      <div className={showFixtures ? "mx-auto mb-12 max-w-[1280px]" : "grid min-w-0"}>
+        <section aria-labelledby="match-banner-heading" className={cn("relative overflow-hidden rounded-3xl bg-club-navy px-5 pt-6 text-white sm:px-8", showFixtures ? "border border-white/10" : "grid content-center shadow-[0_-6px_24px_rgba(11,22,38,0.16)] sm:shadow-none", completed ? "min-h-[260px] pb-8 sm:min-h-[320px] sm:pb-10" : showFixtures ? "pb-10 sm:pb-16" : "pb-6")}>
           <div aria-hidden="true" className="home-match-background" />
           <div className="relative">
             <h2 id="match-banner-heading" className={cn("sr-only font-semibold uppercase", showFixtures && "sm:not-sr-only sm:text-2xl")}>{completed ? "Pēdējā spēle" : "Nākamā spēle"}</h2>
@@ -82,9 +82,9 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
               <p className="text-xl leading-tight font-semibold tabular-nums sm:text-3xl">{Number(next.day)}. {next.month.toLowerCase()} <span className="mx-1.5 text-white/40" aria-hidden="true">·</span> {next.time}</p>
               <p className="mt-2 text-sm text-white/75 sm:text-base">{next.venue}</p>
             </div>}
-            <div className={cn("mx-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8", completed ? "mt-6 max-w-[1280px] sm:mt-10" : "mt-6 max-w-6xl sm:mt-14")}>
-              <div className="flex min-w-0 flex-col-reverse items-center gap-4 lg:flex-row lg:justify-end">
-                <h3 className={cn("text-center font-semibold uppercase lg:text-right", completed ? "text-sm sm:text-2xl" : "text-sm sm:text-xl lg:text-2xl")}>{next.home.name}</h3><TeamLogo team={next.home} className={cn("!size-16 !rounded-none !bg-transparent !ring-0", completed ? "sm:!size-28" : "sm:!size-24")} />
+            <div className={cn("mx-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8", completed ? "mt-6 max-w-[1280px] sm:mt-10" : showFixtures ? "mt-6 max-w-6xl sm:mt-14" : "mt-4")}>
+              <div className={cn("flex min-w-0 flex-col-reverse items-center gap-4", showFixtures && "lg:flex-row lg:justify-end")}>
+                <h3 className={cn("text-center font-semibold uppercase", showFixtures && "lg:text-right", completed ? "text-sm sm:text-2xl" : "text-sm sm:text-xl lg:text-2xl")}>{next.home.name}</h3><TeamLogo team={next.home} className={cn("!size-16 !rounded-none !bg-transparent !ring-0", completed ? "sm:!size-28" : "sm:!size-24")} />
               </div>
               <div className={cn("text-center", completed && "self-start pt-5 sm:self-center sm:pt-0")}>
                 {!completed && <span className="text-sm font-semibold text-white/60 sm:text-base">VS</span>}
@@ -95,12 +95,13 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
                 ) : null}
                 {completed && !hasScore(next) && <p className="mt-2 text-xs text-white/70">Rezultāts nav pieejams</p>}
               </div>
-              <div className="flex min-w-0 flex-col items-center gap-4 lg:flex-row">
+              <div className={cn("flex min-w-0 flex-col items-center gap-4", showFixtures && "lg:flex-row")}>
                 <TeamLogo team={next.away} className={cn("!size-16 !rounded-none !bg-transparent !ring-0", completed ? "sm:!size-28" : "sm:!size-24")} />
-                <h3 className={cn("text-center font-semibold uppercase lg:text-left", completed ? "text-sm sm:text-2xl" : "text-sm sm:text-xl lg:text-2xl")}>{next.away.name}</h3>
+                <h3 className={cn("text-center font-semibold uppercase", showFixtures && "lg:text-left", completed ? "text-sm sm:text-2xl" : "text-sm sm:text-xl lg:text-2xl")}>{next.away.name}</h3>
               </div>
             </div>
-            {!completed && <div className="mt-8 sm:mt-12"><Countdown game={next} /></div>}
+            {!completed && <div className={showFixtures ? "mt-8 sm:mt-12" : "mt-6"}><Countdown game={next} /></div>}
+            {children && <div className="flex justify-center">{children}</div>}
           </div>
         </section>
         {showFixtures && <VideoLink />}

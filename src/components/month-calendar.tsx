@@ -163,7 +163,7 @@ export function MonthCalendar({
       )}
     >
       <div className={cn("flex items-start justify-between gap-4 pr-4 pl-2 sm:px-0", home && "min-h-10 px-0")}>
-        <h3 className={cn("text-3xl tracking-[-0.02em] sm:text-4xl", compact && "text-2xl sm:text-2xl", home && "text-2xl font-semibold uppercase sm:text-3xl")}>
+        <h3 className={cn("text-3xl tracking-[-0.02em] sm:text-4xl", compact && "text-2xl sm:text-2xl", home && "pl-2 text-2xl font-semibold uppercase sm:pl-3 sm:text-3xl")}>
           {FULL_MONTHS_LV[month]}{events !== EMPTY_EVENTS && <span className={cn("ml-2 text-sm text-white/55", home && "font-normal")}>{year}</span>}
         </h3>
         <div className="flex shrink-0 items-center gap-2">
@@ -188,10 +188,10 @@ export function MonthCalendar({
         </div>
       </div>
 
-      <div className={cn(home && "mt-6 overflow-hidden rounded-3xl border border-white/15 lg:mt-4")}>
-      <div className={cn("mt-6 grid grid-cols-7 gap-x-1 text-center text-sm font-semibold text-white/40 uppercase sm:gap-x-2 sm:text-xs", home && "mt-0 gap-x-0 bg-club-navy-light text-white sm:gap-x-0")}>
+      <div className={cn(home && "mt-4 overflow-hidden rounded-2xl")}>
+      <div className={cn("mt-6 grid grid-cols-7 gap-x-1 text-center text-sm font-semibold text-white/40 uppercase sm:gap-x-2 sm:text-xs", home && "mt-0 gap-x-0 text-white/75 sm:gap-x-0")}>
         {WEEKDAY_SHORT_LV.map((label) => (
-          <span key={label} className={home ? "py-3" : undefined}>{label}</span>
+          <span key={label} className={home ? "py-4" : undefined}>{label}</span>
         ))}
       </div>
 
@@ -213,7 +213,7 @@ export function MonthCalendar({
                 !cell.muted && !isToday && "text-white",
                 isToday && "bg-club-navy-light/70 text-white",
                 isActive && "bg-club-red text-white",
-                home && "rounded-none text-white",
+                home && "size-8 max-w-full rounded-xl font-semibold text-white",
                 home && cell.muted && "text-white/25",
                 home && isToday && "bg-white/20 text-white",
                 home && isActive && "bg-club-red text-white",
@@ -237,7 +237,7 @@ export function MonthCalendar({
             return (
               <div
                 key={`${cell.year}-${cell.month}-${index}`}
-                className={cn("flex flex-col items-center justify-start gap-1.5 py-1", home && "min-h-14 border-r border-b border-white/10 py-2", home && cell.muted && "bg-white/[0.02]")}
+                className={cn("flex flex-col items-center justify-start gap-1.5 py-1", home && "min-h-14 border-b border-white/10 py-2 [&:nth-last-child(-n+7)]:border-b-0", home && cell.muted && "bg-white/[0.02]")}
               >
                 {number}
                 {dot}
@@ -259,7 +259,7 @@ export function MonthCalendar({
                 setSelectedDateKey(dateKey);
                 setDrawerOpen(true);
               }}
-              className={cn("flex flex-col items-center justify-start gap-1.5 rounded-lg py-1 transition hover:bg-white/5", home && "min-h-14 rounded-none border-r border-b border-white/10 py-2 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white")}
+              className={cn("flex flex-col items-center justify-start gap-1.5 rounded-lg py-1 transition hover:bg-white/5", home && "min-h-14 rounded-none border-b border-white/10 py-2 [&:nth-last-child(-n+7)]:border-b-0 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white")}
             >
               {number}
               {dot}
@@ -269,7 +269,7 @@ export function MonthCalendar({
       </div>
       </div>
 
-      {events !== EMPTY_EVENTS && <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/65">
+      {events !== EMPTY_EVENTS && <div className={cn("mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-white/65", home && "mt-4 px-1")}>
         {[{ label: "Spēles", color: "bg-club-red" }, { label: "Treniņi", color: "bg-[#39e75f]" }, { label: "Pasākumi", color: "bg-white" }].map(({ label, color }) => <span key={label} className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", color)} aria-hidden="true" />{label}</span>)}
       </div>}
       <CalendarModal open={drawerOpen} onOpenChange={setDrawerOpen}

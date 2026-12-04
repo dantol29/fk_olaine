@@ -73,8 +73,12 @@
   position: absolute;
   inset: -35%;
   pointer-events: none;
-  background: radial-gradient(ellipse at 25% 50%, rgb(201 0 53 / .32), transparent 38%), radial-gradient(ellipse at 75% 50%, rgb(75 113 160 / .32), transparent 42%);
+  background: radial-gradient(ellipse at 25% 50%, var(--schedule-glow-start, rgb(201 0 53 / .32)), transparent 38%), radial-gradient(ellipse at 75% 50%, var(--schedule-glow-end, rgb(75 113 160 / .32)), transparent 42%);
   animation: home-match-drift 10s ease-in-out infinite alternate;
+}
+.home-events-card {
+  --schedule-glow-start: rgb(48 105 170 / .38);
+  --schedule-glow-end: rgb(83 145 171 / .28);
 }
 @keyframes home-match-drift {
   from { transform: translateX(-10%); }
