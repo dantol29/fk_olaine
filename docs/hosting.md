@@ -99,7 +99,9 @@ source ~/nodevenv/repositories/fk_olaine_code/24/bin/activate && cd ~/repositori
 - **Memory settings.** Both sites' `next.config.ts` use the same low-memory profile (`cpus: 1`,
   `webpackMemoryOptimizations`, `webpackBuildWorker`, `staticGenerationMaxConcurrency: 1`,
   `staticGenerationMinPagesPerWorker: 50`) and turn Webpack's filesystem cache off when `NEXT_LOW_MEMORY_BUILD=1`, which
-  `build-hosting.mjs` sets together with a 512 MB heap per compiler process (`BUILD_HEAP_MB`). *Checked 2026-11-24:*
+  `build-hosting.mjs` sets. FK defaults to 768 MB per compiler process because the TypeScript
+  check exhausted 512 MB. On an older checkout use `BUILD_HEAP_MB=768 npm run build:hosting`.
+  Run only one build at a time under the shared 2 GB account limit. *Checked 2026-11-24:*
   AFA's build without this profile, with and without a reused cache, was killed (`Next.js build worker exited with
   code: null and signal: SIGKILL`) while FK was running; with it, it passed. A `SIGKILL` therefore means memory: check
   that nothing else builds, then try again.

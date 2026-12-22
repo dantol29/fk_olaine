@@ -27,7 +27,7 @@ test("a killed build leaves the live build, previous backup, and dependency link
       assert.equal(realpathSync(path.join(cwd, "node_modules")), realpathSync(path.join(root, "virtualenv")));
       assert.equal(realpathSync(path.join(cwd, "local.db")), realpathSync(path.join(root, "local.db")));
       assert.equal(env.NEXT_LOW_MEMORY_BUILD, "1");
-      assert.match(env.NODE_OPTIONS, /--max-old-space-size=512/);
+      assert.match(env.NODE_OPTIONS, /--max-old-space-size=768/);
       mkdirSync(path.join(cwd, ".next"));
       writeFileSync(path.join(cwd, ".next/partial"), "incomplete");
       return { code: null, signal: "SIGKILL" };

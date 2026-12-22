@@ -127,7 +127,7 @@ export function findLogErrors(text) {
 export async function buildForHosting({
   root = projectRoot,
   runBuild = runNext,
-  heapMb = process.env.BUILD_HEAP_MB ?? "512",
+  heapMb = process.env.BUILD_HEAP_MB ?? "768",
   logDir = process.env.BUILD_LOG_DIR ?? homedir(),
   allowLogErrors = process.env.BUILD_ALLOW_LOG_ERRORS === "1",
   now = new Date(),
