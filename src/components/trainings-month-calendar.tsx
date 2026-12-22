@@ -1,228 +1,129 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
-
+import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { CalendarDrawer } from "@/components/calendar-drawer";
-import { TrainingFixtureCard } from "@/components/training-fixture-card";
+import { TrainingSession } from "./training-session";
 import type { TrainingListItem } from "@/lib/trainings-server";
 
-const FULL_MONTHS_LV = [
-  "Janvāris",
-  "Februāris",
-  "Marts",
-  "Aprīlis",
-  "Maijs",
-  "Jūnijs",
-  "Jūlijs",
-  "Augusts",
-  "Septembris",
-  "Oktobris",
-  "Novembris",
-  "Decembris",
-];
+const monthName = new Intl.DateTimeFormat("lv-LV", { month: "long", timeZone: "UTC" });
+const fullDate = new Intl.DateTimeFormat("lv-LV", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const weekdays = ["Pr", "Ot", "Tr", "Ce", "Pk", "Se", "Sv"];
 
-const WEEKDAY_SHORT_LV = ["Pr", "Ot", "Tr", "Ce", "Pk", "Se", "Sv"];
-
-function toDateKey(year: number, month: number, day: number) {
-  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-}
-
-function getAdjacentMonth(year: number, month: number, offset: number) {
-  const date = new Date(Date.UTC(year, month + offset, 1));
-  return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
-}
-
-type Cell = { day: number; year: number; month: number; muted: boolean };
-
-export function TrainingsMonthCalendar({
-  trainings,
-  activeDateKey,
-  onSelectDate,
-  className,
-}: {
-  trainings: TrainingListItem[];
-  /** The date currently shown in the desktop left-side list (see
-   *  TrainingsDirectory) — highlighted here so the two stay visually linked. */
-  activeDateKey?: string | null;
-  /** Clicking a training date reports it here instead of opening the detail drawer. */
-  onSelectDate?: (dateKey: string) => void;
-  /** Extra classes merged onto the root — lets callers override the default
-   *  lg:rounded-b-none or stretch/match height elsewhere. */
-  className?: string;
-}) {
-  const [cursor, setCursor] = useState(() => {
-    const now = new Date();
-    return { year: now.getFullYear(), month: now.getMonth() };
-  });
-  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const trainingsByDate = useMemo(() => {
-    const map = new Map<string, TrainingListItem[]>();
-    for (const training of trainings) {
-      const list = map.get(training.rawDate) ?? [];
-      list.push(training);
-      map.set(training.rawDate, list);
-    }
-    return map;
-  }, [trainings]);
-
-  const todayKey = useMemo(() => {
-    const now = new Date();
-    return toDateKey(now.getFullYear(), now.getMonth(), now.getDate());
-  }, []);
-
-  const { year, month } = cursor;
-  const firstWeekdayIndex = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-
-  const prevYM = getAdjacentMonth(year, month, -1);
-  const nextYM = getAdjacentMonth(year, month, 1);
-  const daysInPrevMonth = new Date(Date.UTC(prevYM.year, prevYM.month + 1, 0)).getUTCDate();
-
-  const leading: Cell[] = Array.from({ length: firstWeekdayIndex }, (_, i) => ({
-    day: daysInPrevMonth - firstWeekdayIndex + 1 + i,
-    year: prevYM.year,
-    month: prevYM.month,
-    muted: true,
-  }));
-  const current: Cell[] = Array.from({ length: daysInMonth }, (_, i) => ({
-    day: i + 1,
-    year,
-    month,
-    muted: false,
-  }));
-  const trailingCount = (7 - ((leading.length + current.length) % 7)) % 7;
-  const trailing: Cell[] = Array.from({ length: trailingCount }, (_, i) => ({
-    day: i + 1,
-    year: nextYM.year,
-    month: nextYM.month,
-    muted: true,
-  }));
-  const cells: Cell[] = [...leading, ...current, ...trailing];
-
-  function goToMonth(direction: -1 | 1) {
-    setCursor((current) => {
-      const next = new Date(Date.UTC(current.year, current.month + direction, 1));
-      return { year: next.getUTCFullYear(), month: next.getUTCMonth() };
-    });
+export function TrainingsMonthCalendar({ trainings }: { trainings: TrainingListItem[] }) {
+  const [today] = useState(() =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Riga" }).format(new Date()),
+  );
+  const [month, setMonth] = useState(() => today.slice(0, 7));
+  const [selection, setSelection] = useState<string | null>(null);
+  const first = new Date(month + "-01T00:00:00Z");
+  const offset = (first.getUTCDay() + 6) % 7;
+  const year = first.getUTCFullYear();
+  const index = first.getUTCMonth();
+  const days = new Date(Date.UTC(year, index + 1, 0)).getUTCDate();
+  const dates = Array.from({ length: Math.ceil((offset + days) / 7) * 7 }, (_, i) =>
+    new Date(Date.UTC(year, index, i - offset + 1)).toISOString().slice(0, 10),
+  );
+  const marked = new Set(
+    trainings
+      .map((t) => t.rawDate)
+      .filter((date) => date.startsWith(month))
+      .sort(),
+  );
+  const active =
+    selection && marked.has(selection)
+      ? selection
+      : ([...marked].find((date) => date >= today) ?? [...marked].at(-1));
+  const selected = trainings
+    .filter((t) => t.rawDate === active)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  function move(delta: number) {
+    setMonth(new Date(Date.UTC(year, index + delta, 1)).toISOString().slice(0, 7));
+    setSelection(null);
   }
-
-  const selectedTrainings = selectedDateKey ? (trainingsByDate.get(selectedDateKey) ?? []) : [];
-
   return (
-    <div
-      className={cn(
-        "ml-[calc(50%-50vw)] w-screen rounded-2xl bg-club-navy pt-6 pr-4 pb-4 pl-6 text-white sm:ml-0 sm:w-full sm:min-w-0 sm:max-w-full sm:pt-8 sm:pr-5 sm:pb-5 sm:pl-8 lg:rounded-b-none",
-        className,
-      )}
-    >
-      <div className="flex items-start justify-between gap-4 pr-4 pl-2 sm:px-0">
-        <h3 className="text-3xl tracking-[-0.02em] sm:text-4xl">{FULL_MONTHS_LV[month]}</h3>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => goToMonth(-1)}
-            aria-label="Iepriekšējais mēnesis"
-            className="flex h-10 w-10 items-center justify-center rounded-none border border-white/20 text-white transition hover:border-white/30 hover:bg-white/10"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => goToMonth(1)}
-            aria-label="Nākamais mēnesis"
-            className="flex h-10 w-10 items-center justify-center rounded-none border border-white/20 text-white transition hover:border-white/30 hover:bg-white/10"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+    <div className="bg-linear-to-b from-sky-400/10 to-transparent px-4 pt-5 pb-10 sm:px-7">
+      <div className="flex items-center justify-between gap-2">
+        <h3 aria-live="polite" className="text-lg font-semibold uppercase sm:text-2xl">
+          {monthName.format(first)}{" "}
+          <span className="text-sm font-normal text-white/65 sm:text-base">{year}</span>
+        </h3>
+        <div className="flex shrink-0 gap-1.5">
+          {[-1, 1].map((delta) => (
+            <button
+              type="button"
+              key={delta}
+              aria-label={delta < 0 ? "Iepriekšējais mēnesis" : "Nākamais mēnesis"}
+              onClick={() => move(delta)}
+              className="grid size-10 place-items-center rounded-xl bg-white/10 transition-colors hover:bg-white/20"
+            >
+              {delta < 0 ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
+            </button>
+          ))}
         </div>
       </div>
-
-      <div className="mt-6 grid grid-cols-7 gap-x-1 text-center text-sm font-semibold text-white/40 uppercase sm:gap-x-2 sm:text-xs">
-        {WEEKDAY_SHORT_LV.map((label) => (
-          <span key={label}>{label}</span>
+      <div className="mt-6 grid grid-cols-7 pb-2 text-center text-xs font-semibold tracking-wider text-white/65 uppercase">
+        {weekdays.map((d) => (
+          <span key={d}>{d}</span>
         ))}
       </div>
-
-      <div className="mt-2 grid grid-cols-7 gap-x-1 gap-y-2 sm:gap-x-2 sm:gap-y-3">
-        {cells.map((cell, index) => {
-          const dateKey = toDateKey(cell.year, cell.month, cell.day);
-          const dayTrainings = cell.muted ? [] : (trainingsByDate.get(dateKey) ?? []);
-          const hasTrainings = dayTrainings.length > 0;
-          const isToday = !cell.muted && dateKey === todayKey;
-          const isActive = !cell.muted && dateKey === activeDateKey;
-          const showDot = hasTrainings;
-
-          const number = (
-            <span
-              className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-full text-lg font-bold transition sm:h-11 sm:w-11 sm:text-xl",
-                cell.muted && "text-white/20",
-                !cell.muted && !isToday && "text-white",
-                isToday && "bg-club-navy-light/70 text-white",
-                isActive && "bg-club-red text-white",
-              )}
-            >
-              {cell.day}
-            </span>
-          );
-
-          const dot = (
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                showDot ? "bg-club-red" : "bg-transparent",
-              )}
-            />
-          );
-
-          if (cell.muted || !hasTrainings) {
-            return (
-              <div
-                key={`${cell.year}-${cell.month}-${index}`}
-                className="flex flex-col items-center justify-start gap-1.5 py-1"
-              >
-                {number}
-                {dot}
-              </div>
-            );
-          }
-
+      <div className="grid grid-cols-7">
+        {dates.map((date) => {
+          const current = date.startsWith(month);
+          const has = marked.has(date);
+          const picked = date === active;
           return (
-            <button
-              key={`${cell.year}-${cell.month}-${index}`}
-              type="button"
-              onClick={() => {
-                if (onSelectDate) {
-                  onSelectDate(dateKey);
-                  return;
-                }
-                setSelectedDateKey(dateKey);
-                setDrawerOpen(true);
-              }}
-              className="flex flex-col items-center justify-start gap-1.5 rounded-lg py-1 transition hover:bg-white/5"
-            >
-              {number}
-              {dot}
-            </button>
+            <div key={date} className="grid place-items-center border-t border-white/10 py-1">
+              <button
+                type="button"
+                disabled={!has}
+                aria-label={fullDate.format(new Date(date))}
+                aria-pressed={has ? picked : undefined}
+                aria-current={date === today ? "date" : undefined}
+                onClick={() => setSelection(date)}
+                className={cn(
+                  "relative flex h-11 w-full max-w-11 items-center justify-center rounded-xl font-medium tabular-nums transition-colors",
+                  current ? "text-white/65" : "text-white/25",
+                  date === today && "ring-1 ring-sky-200/60 ring-inset",
+                  has && "cursor-pointer bg-sky-300/10 pb-1 font-semibold text-white hover:bg-sky-300/25",
+                  picked && "bg-club-red text-white hover:bg-club-red-dark",
+                )}
+              >
+                {Number(date.slice(8))}
+                {has && (
+                  <span
+                    className={cn(
+                      "absolute bottom-1.5 size-1.5 rounded-full",
+                      picked ? "bg-white" : "bg-sky-200",
+                    )}
+                  />
+                )}
+              </button>
+            </div>
           );
         })}
       </div>
-
-      <CalendarDrawer open={drawerOpen} onOpenChange={setDrawerOpen}>
-        {selectedTrainings.length === 0 ? (
-          <p className="text-sm text-slate-400">Šajā dienā nav ieplānotu treniņu.</p>
+      <div aria-live="polite" className="mt-5 border-t border-white/15 pt-5">
+        {active ? (
+          <>
+            <h3 className="font-semibold text-sky-200 first-letter:uppercase">
+              {fullDate.format(new Date(active))}
+            </h3>
+            <ul className="divide-y divide-white/10">
+              {selected.map((training) => (
+                <TrainingSession key={training.id} training={training} compact />
+              ))}
+            </ul>
+          </>
         ) : (
-          <div className="flex flex-col divide-y divide-slate-100 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
-            {selectedTrainings.map((training) => (
-              <TrainingFixtureCard key={training.id} training={training} dimPast={false} />
-            ))}
-          </div>
+          <p className="text-sm text-white/70">Šomēnes treniņu nav.</p>
         )}
-      </CalendarDrawer>
+      </div>
     </div>
   );
 }

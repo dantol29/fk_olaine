@@ -41,21 +41,19 @@ export function ArticleForm(
       </h1>
 
       <label className="block text-sm font-semibold text-black">
-        Virsraksts
+        Virsraksts (neobligāts)
         <input
           type="text"
           name="title"
-          required
           defaultValue={article?.title ?? ""}
           className="mt-1.5 w-full rounded-none border border-black/15 px-3 py-2 text-sm text-black outline-none focus:border-black"
         />
       </label>
 
       <label className="mt-4 block text-sm font-semibold text-black">
-        Ievads
+        Ievads (neobligāts)
         <textarea
           name="excerpt"
-          required
           rows={2}
           defaultValue={article?.excerpt ?? ""}
           className="mt-1.5 w-full rounded-none border border-black/15 px-3 py-2 text-sm text-black outline-none focus:border-black"

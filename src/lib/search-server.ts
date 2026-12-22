@@ -3,6 +3,7 @@ import "server-only";
 import { like, or } from "drizzle-orm";
 
 import { listArticles, roster, articles } from "@/db/queries";
+import { articleLabel } from "@/lib/jaunumi";
 import { articlePath } from "@/lib/article-path";
 
 const RESULT_LIMIT = 5;
@@ -42,7 +43,7 @@ export async function searchSite(query: string): Promise<SearchResults> {
     articles: articleRows.map((article) => ({
       slug: article.slug,
       path: articlePath(article),
-      title: article.title,
+      title: articleLabel(article),
       excerpt: article.excerpt,
       image: article.image,
     })),

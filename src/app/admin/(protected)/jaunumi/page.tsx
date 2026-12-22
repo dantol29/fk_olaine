@@ -33,14 +33,14 @@ export default async function AdminArticlesPage() {
           {rows.map((article) => (
             <div
               key={article.id}
-              data-admin-search-item={`${article.title} ${article.date} ${article.category} ${article.team?.name ?? ""}`}
+              data-admin-search-item={`${(article.title || `Bez virsraksta · #${article.id}`)} ${article.date} ${article.category} ${article.team?.name ?? ""}`}
               className="overflow-hidden rounded-none border border-black/15 bg-white shadow-none"
             >
               <div className="relative aspect-video bg-[#f5f5f5]">
                 {article.image ? (
                   <Image
                     src={article.image}
-                    alt={article.title}
+                    alt={(article.title || `Bez virsraksta · #${article.id}`)}
                     fill
                     sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
                     className="object-cover"
@@ -52,7 +52,7 @@ export default async function AdminArticlesPage() {
                 )}
               </div>
               <div className="p-3">
-                <p className="truncate text-sm font-semibold text-black">{article.title}</p>
+                <p className="truncate text-sm font-semibold text-black">{(article.title || `Bez virsraksta · #${article.id}`)}</p>
                 <p className="text-xs text-black/45">{article.date}</p>
                 <p className="mt-1 truncate text-xs font-semibold text-club-red">
                   {article.category}
@@ -61,7 +61,7 @@ export default async function AdminArticlesPage() {
                 <div className="mt-3 flex items-center justify-end gap-2 border-t border-black/10 pt-2">
                   <AdminLink
                     href={`/admin/jaunumi/${article.id}`}
-                    aria-label={`Rediģēt rakstu "${article.title}"`}
+                    aria-label={`Rediģēt rakstu "${(article.title || `Bez virsraksta · #${article.id}`)}"`}
                     title="Rediģēt"
                     className="flex h-8 w-8 items-center justify-center rounded-none text-black transition hover:bg-[#f5f5f5]"
                   >
@@ -69,7 +69,7 @@ export default async function AdminArticlesPage() {
                   </AdminLink>
                   <DeleteButton
                     action={deleteArticle.bind(null, article.id)}
-                    confirmMessage={`Dzēst rakstu "${article.title}"?`}
+                    confirmMessage={`Dzēst rakstu "${(article.title || `Bez virsraksta · #${article.id}`)}"?`}
                   />
                 </div>
               </div>

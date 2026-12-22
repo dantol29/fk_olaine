@@ -23,18 +23,18 @@ export async function generateMetadata({
 
   return {
     title: article.title,
-    description: article.excerpt,
+    description: article.excerpt || undefined,
     alternates: { canonical: article.path },
     openGraph: {
       title: article.title,
-      description: article.excerpt,
+      description: article.excerpt || undefined,
       type: "article",
       images: [{ url: article.image }],
     },
     twitter: {
       card: "summary_large_image",
       title: article.title,
-      description: article.excerpt,
+      description: article.excerpt || undefined,
       images: [article.image],
     },
   };
@@ -55,7 +55,7 @@ export default async function ArticlePage({
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: article.title,
-    description: article.excerpt,
+    description: article.excerpt || undefined,
     image: [`${SITE_URL}${article.image}`],
     datePublished: article.date,
     author: article.authorName
@@ -86,7 +86,7 @@ export default async function ArticlePage({
                 <p className="hero-news-meta mb-4 flex flex-wrap items-center gap-3 font-medium text-white/85">
                   <span>{article.date}</span><span>{article.team ?? "Jaunumi"}</span>
                 </p>
-                <h1 id="article-title" className="text-white">{article.title}</h1>
+                <h1 id="article-title" className={article.hasTitle ? "text-white" : "sr-only"}>{article.title}</h1>
               </div>
             </div>
           </div>

@@ -11,6 +11,7 @@ export type Article = {
   /** The article's page, /jaunumi/<slug>-<id>. */
   path: string;
   title: string;
+  hasTitle: boolean;
   excerpt: string;
   date: string;
   category: ArticleCategory;
@@ -33,4 +34,13 @@ export function formatArticleDate(dateKey: string): string {
     month: "short",
   }).format(noonUtc);
   return `${day}. ${monthLabel} ${year}`;
+}
+
+/** A short label for links and sharing. Never written back into the article. */
+export function articleLabel(article: { title: string; excerpt: string; category: string; date: string }) {
+  const title = article.title.trim();
+  if (title) return title;
+  const intro = article.excerpt.trim();
+  if (!intro) return article.category + " · " + formatArticleDate(article.date);
+  return intro.length <= 90 ? intro : intro.slice(0, 89).trimEnd() + "…";
 }

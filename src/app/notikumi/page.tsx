@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { CalendarDays } from "lucide-react";
 import type { Metadata } from "next";
 
 import { EventsDirectory, type EventListItem } from "@/components/events-directory";
@@ -36,13 +38,20 @@ export default async function EventsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="public-club bg-club-navy text-white">
-        <section className="club-page-hero bg-black px-6 pt-6 pb-8 text-white sm:px-10 sm:pt-8 sm:pb-10 lg:px-14">
-          <div className="mx-auto max-w-[1920px]">
-            <h1 className="text-5xl leading-tight font-semibold uppercase sm:text-6xl lg:text-7xl">Notikumi</h1>
+      <main className="public-club bg-club-navy px-6 text-white sm:px-10 lg:px-14">
+        <div className="mx-auto max-w-[1920px] pt-8 pb-16 sm:pt-12 sm:pb-24">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h1 className="text-4xl leading-tight font-semibold tracking-tight uppercase sm:text-6xl lg:text-7xl">
+              Notikumi
+            </h1>
+            <Link
+              href="/kalendars"
+              className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline sm:text-base"
+            >
+              <CalendarDays aria-hidden="true" className="size-5 text-sky-200" />
+              Kalendārs
+            </Link>
           </div>
-        </section>
-        <div className="px-6 pt-10 pb-16 sm:px-10 sm:pt-14 sm:pb-24 lg:px-14">
           <EventsDirectory upcoming={upcoming} past={past} />
         </div>
       </main>

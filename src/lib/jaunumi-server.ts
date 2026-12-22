@@ -4,7 +4,7 @@ import { eq, ne } from "drizzle-orm";
 
 import { news, type ArticleRow, articles } from "@/db/queries";
 import { articleAddress, articleIdFromAddress, articlePath } from "@/lib/article-path";
-import { formatArticleDate, type Article } from "@/lib/jaunumi";
+import { articleLabel, formatArticleDate, type Article } from "@/lib/jaunumi";
 
 
 type AuthorCoach =
@@ -18,7 +18,8 @@ function rowToArticle(row: ArticleRow, teamName: string | null, authorCoach: Aut
     id: row.id,
     slug: row.slug,
     path: articlePath(row),
-    title: row.title,
+    title: articleLabel(row),
+    hasTitle: Boolean(row.title.trim()),
     excerpt: row.excerpt,
     date: formatArticleDate(row.date),
     category: row.category,
@@ -67,7 +68,7 @@ export async function getRelatedArticles(
   return rows.map((row) => ({
     slug: row.slug,
     path: articlePath(row),
-    title: row.title,
+    title: articleLabel(row),
     date: formatArticleDate(row.date),
     image: row.image,
   }));

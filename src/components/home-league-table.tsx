@@ -23,7 +23,7 @@ export function HomeLeagueTable({ leagues, events, today, minMonth, maxMonth, up
   return (
     <section aria-labelledby="home-table-heading" className="bg-club-navy px-6 pb-12 sm:px-10 sm:pb-16 lg:px-14">
       <div className="mx-auto grid max-w-[1280px] gap-y-6 text-white sm:gap-y-8 lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:pt-16 2xl:max-w-[1600px]">
-        <div className="grid min-w-0 auto-rows-fr gap-6 lg:col-span-2 lg:row-start-1 lg:grid-cols-2 lg:gap-10">{upcoming}</div>
+        <div className="grid min-w-0 lg:auto-rows-fr gap-6 lg:col-span-2 lg:row-start-1 lg:grid-cols-2 lg:gap-10">{upcoming}</div>
         <div aria-hidden="true" className="mx-3 my-3 h-px bg-linear-to-r from-transparent via-white/25 to-transparent sm:mx-6 sm:my-4 lg:col-span-2 lg:row-start-2" />
         <div className={`${scheduleCard} from-club-red/10 via-transparent lg:col-start-2 lg:row-start-3`}>
           <div className="mb-4 flex min-h-10 items-start justify-between gap-4">
