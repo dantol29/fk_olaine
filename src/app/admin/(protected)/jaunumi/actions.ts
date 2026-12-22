@@ -1,11 +1,13 @@
 "use server";
 
+import {saveArticle} from "@/db/content";
+import {articles as records} from "@olaine/database/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { articles } from "@/db/schema";
+import { articles } from "@/db/queries";
 import { requireAdminSession } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
 import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
@@ -103,13 +105,7 @@ export async function createArticle(
     return { error: (error as Error).message };
   }
 
-  await db.insert(articles).values({
-    ...articleFields,
-    slug,
-    image: imageUrl,
-    highlights: highlightUrls.length > 0 ? highlightUrls.join("\n") : null,
-    createdAt: Date.now(),
-  });
+  await saveArticle({...articleFields,image:imageUrl,highlights:highlightUrls.join("\n")||null},{slug});
 
   revalidatePath("/admin/jaunumi");
   revalidatePath("/jaunumi");
@@ -132,7 +128,8 @@ export async function updateArticle(
 
   // The slug is locked at creation and never re-derived from an edited
   // title — otherwise renaming an article would break its published URL.
-  const { baseSlug, ...articleFields } = parsed;
+  const { title, excerpt, date, category, teamId, authorCoachId, body } = parsed;
+  const articleFields = { title, excerpt, date, category, teamId, authorCoachId, body };
 
   const image = formData.get("image");
   let imageUrl = existing.image;
@@ -168,10 +165,7 @@ export async function updateArticle(
     highlights = highlightUrls.join("\n");
   }
 
-  await db
-    .update(articles)
-    .set({ ...articleFields, image: imageUrl, highlights })
-    .where(eq(articles.id, id));
+  await saveArticle({...articleFields,image:imageUrl,highlights},{id});
 
   revalidatePath("/admin/jaunumi");
   revalidatePath("/jaunumi");
@@ -193,7 +187,7 @@ export async function deleteArticle(id: number) {
     }
   }
 
-  await db.delete(articles).where(eq(articles.id, id));
+  await db.delete(records).where(eq(records.id, id));
   revalidatePath("/admin/jaunumi");
   revalidatePath("/jaunumi");
   revalidatePath("/");

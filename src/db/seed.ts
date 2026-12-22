@@ -1,7 +1,6 @@
 import "dotenv/config";
 
-import { db } from "./client";
-import { coachTeams, coaches, playerTeams, players, teams } from "./schema";
+import { saveTeam, savePlayer, saveCoach } from "./people";
 
 const ROSTER_TEAMS = [
   {
@@ -88,50 +87,36 @@ const COACHES_SEED = [
   {
     name: "Jānis Bērziņš",
     position: "Galvenais treneris",
-    license: "UEFA A licence",
-    authority: "UEFA" as const,
     teamNames: ["1. komanda"],
   },
   {
     name: "Laura Ozola",
     position: "Trenere",
-    license: "UEFA B licence",
-    authority: "UEFA" as const,
     teamNames: ["U16"],
   },
   {
     name: "Mārtiņš Kalniņš",
     position: "Treneris",
-    license: "UEFA B licence",
-    authority: "UEFA" as const,
     teamNames: ["U14"],
   },
   {
     name: "Andris Liepiņš",
     position: "Vārtsargu treneris",
-    license: "UEFA Vārtsargu licence",
-    authority: "UEFA" as const,
     teamNames: ["1. komanda", "U16"],
   },
   {
     name: "Rihards Kļaviņš",
     position: "Treneris",
-    license: "UEFA C licence",
-    authority: "UEFA" as const,
     teamNames: ["U12"],
   },
   {
     name: "Elīna Krūmiņa",
     position: "Trenere",
-    license: "UEFA C licence",
-    authority: "UEFA" as const,
     teamNames: ["U10"],
   },
   {
     name: "Kristaps Zeltiņš",
     position: "Fiziskās sagatavotības treneris",
-    license: "LFF fiziskās sagatavotības sertifikāts",
-    authority: "LFF" as const,
     // Not a roster team — this coach's original hardcoded data used it as a
     // specialization label, not a squad. Seeded as its own Team row below
     // so the coach still displays it, matching current site behavior.
@@ -140,8 +125,6 @@ const COACHES_SEED = [
   {
     name: "Artūrs Ivanovs",
     position: "Asistenta treneris",
-    license: "UEFA B licence",
-    authority: "UEFA" as const,
     teamNames: ["1. komanda"],
   },
 ];
@@ -149,63 +132,23 @@ const COACHES_SEED = [
 async function main() {
   const rosterTeamNames = new Set(ROSTER_TEAMS.map((t) => t.name));
   const extraTeamNames = [
-    ...new Set(
-      COACHES_SEED.flatMap((c) => c.teamNames).filter((name) => !rosterTeamNames.has(name)),
-    ),
+    ...new Set(COACHES_SEED.flatMap((c) => c.teamNames).filter((name) => !rosterTeamNames.has(name))),
   ];
 
   const teamIdByName = new Map<string, number>();
 
   for (const team of ROSTER_TEAMS) {
-    const [inserted] = await db
-      .insert(teams)
-      .values({ name: team.name, createdAt: Date.now() })
-      .returning({ id: teams.id });
-    teamIdByName.set(team.name, inserted.id);
-
-    for (const player of team.players) {
-      const [insertedPlayer] = await db
-        .insert(players)
-        .values({
-          name: player.name,
-          birthdate: player.birthdate,
-          photoUrl: null,
-          createdAt: Date.now(),
-        })
-        .returning({ id: players.id });
-      await db.insert(playerTeams).values({ playerId: insertedPlayer.id, teamId: inserted.id });
-    }
+    const id = await saveTeam(team.name, 0, false);
+    teamIdByName.set(team.name, id);
+    for (const player of team.players) await savePlayer({ ...player, nationality: "LV" }, [id]);
   }
-
-  for (const name of extraTeamNames) {
-    const [inserted] = await db
-      .insert(teams)
-      .values({ name, createdAt: Date.now() })
-      .returning({ id: teams.id });
-    teamIdByName.set(name, inserted.id);
-  }
-
+  for (const name of extraTeamNames) teamIdByName.set(name, await saveTeam(name, 0, false));
   for (const coach of COACHES_SEED) {
-    const [inserted] = await db
-      .insert(coaches)
-      .values({
-        name: coach.name,
-        position: coach.position,
-        license: coach.license,
-        authority: coach.authority,
-        photoUrl: "/coach-portrait.png",
-        createdAt: Date.now(),
-      })
-      .returning({ id: coaches.id });
-
-    for (const teamName of coach.teamNames) {
-      const teamId = teamIdByName.get(teamName);
-      if (teamId) {
-        await db.insert(coachTeams).values({ coachId: inserted.id, teamId });
-      }
-    }
+    await saveCoach(
+      { ...coach, photoUrl: "/coach-portrait.png" },
+      coach.teamNames.map((name) => teamIdByName.get(name)!),
+    );
   }
-
   console.log(
     `Seeded ${ROSTER_TEAMS.length + extraTeamNames.length} teams, ` +
       `${ROSTER_TEAMS.reduce((sum, t) => sum + t.players.length, 0)} players, ` +

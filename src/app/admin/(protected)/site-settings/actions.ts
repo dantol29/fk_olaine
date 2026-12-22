@@ -1,9 +1,9 @@
 "use server";
 
+import { siteSettings } from "@olaine/database/schema";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
-import { siteSettings } from "@/db/schema";
 import { requireAdminSession } from "@/lib/auth";
 
 const SETTINGS_ID = 1;

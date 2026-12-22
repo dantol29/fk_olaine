@@ -23,6 +23,7 @@ export function parseEventInput(formData: FormData) {
   const notes = String(formData.get("notes") ?? "").trim();
   const rawDescription = String(formData.get("description") ?? "");
 
+  if(title==="Treniņš")return {error:"Treniņus pievieno sadaļā Treniņi."} as const;
   if (!title) return { error: "Nosaukums ir obligāts." } as const;
   if (!date) return { error: "Datums ir obligāts." } as const;
   if (!startTime) return { error: "Sākuma laiks ir obligāts." } as const;

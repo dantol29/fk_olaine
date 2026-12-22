@@ -1,23 +1,20 @@
+import { roster } from "@/db/queries";
 import { Pencil, UserRound } from "lucide-react";
 import Image from "next/image";
 import { AdminLink } from "@/components/admin/admin-link";
 
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { db } from "@/db/client";
 
 import { deleteCoach } from "./actions";
 
 export default async function AdminCoachesPage() {
-  const rows = await db.query.coaches.findMany({
-    with: { coachTeams: { with: { team: true } } },
-    orderBy: (coaches, { asc }) => [asc(coaches.name)],
-  });
+  const rows = (await roster(true)).coaches;
 
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-black">Treneri</h1>
+        <h1 className="text-2xl font-semibold text-black">Personāls</h1>
         <AdminLink
           href="/admin/coaches/new"
           className="rounded-none bg-club-red px-4 py-2 text-sm font-semibold text-white hover:bg-club-red-dark"
@@ -25,11 +22,11 @@ export default async function AdminCoachesPage() {
           + Pievienot
         </AdminLink>
       </div>
-      <AdminSearch placeholder="Meklēt trenerus…" />
+      <AdminSearch placeholder="Meklēt darbiniekus…" />
 
       {rows.length === 0 ? (
         <p className="rounded-none bg-white p-8 text-center text-sm text-black/45 shadow-none">
-          Vēl nav neviena trenera.
+          Vēl nav neviena darbinieka.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -58,12 +55,12 @@ export default async function AdminCoachesPage() {
                 <p className="truncate text-sm font-semibold text-black">{coach.name}</p>
                 <p className="text-xs text-black/45">{coach.position}</p>
                 <p className="mt-1 truncate text-xs font-semibold text-club-red">
-                  {coach.coachTeams.map((ct) => ct.team?.name).join(", ") || "—"}
+                  {coach.coachTeams.map(ct => ct.role===coach.position?ct.team.name:ct.team.name+" · "+ct.role).join(", ") || "—"}
                 </p>
                 <div className="mt-3 flex items-center justify-end gap-2 border-t border-black/10 pt-2">
                   <AdminLink
                     href={`/admin/coaches/${coach.id}`}
-                    aria-label={`Rediģēt treneri "${coach.name}"`}
+                    aria-label={`Rediģēt darbinieku "${coach.name}"`}
                     title="Rediģēt"
                     className="flex h-8 w-8 items-center justify-center rounded-none text-black transition hover:bg-[#f5f5f5]"
                   >
@@ -71,7 +68,7 @@ export default async function AdminCoachesPage() {
                   </AdminLink>
                   <DeleteButton
                     action={deleteCoach.bind(null, coach.id)}
-                    confirmMessage={`Dzēst treneri "${coach.name}"?`}
+                    confirmMessage={`Dzēst darbinieku "${coach.name}"?`}
                   />
                 </div>
               </div>

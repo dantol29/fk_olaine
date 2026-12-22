@@ -1,6 +1,7 @@
+import {listPolls} from "@/db/queries";
 import { notFound } from "next/navigation";
 
-import { db } from "@/db/client";
+
 
 import { PollForm } from "./poll-form";
 
@@ -16,10 +17,7 @@ export default async function AdminPollFormPage({
   }
 
   const pollId = Number(id);
-  const poll = await db.query.polls.findFirst({
-    where: (polls, { eq }) => eq(polls.id, pollId),
-    with: { options: true },
-  });
+const [poll]=await listPolls(pollId);
   if (!poll) notFound();
 
   return <PollForm mode="edit" poll={poll} />;

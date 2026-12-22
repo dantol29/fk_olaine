@@ -1,17 +1,15 @@
+import {listPolls} from "@/db/queries";
 import { Pencil } from "lucide-react";
 import { AdminLink } from "@/components/admin/admin-link";
 
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { db } from "@/db/client";
+
 
 import { deletePoll } from "./actions";
 
 export default async function AdminPollsPage() {
-  const rows = await db.query.polls.findMany({
-    with: { options: true },
-    orderBy: (polls, { asc }) => [asc(polls.createdAt)],
-  });
+const rows=await listPolls();
 
   return (
     <div>

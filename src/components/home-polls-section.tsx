@@ -1,11 +1,9 @@
-import { db } from "@/db/client";
+import {listPolls} from "@/db/queries";
+
 import { HomePollCard } from "@/components/home-poll-card";
 
 export async function HomePollsSection() {
-  const poll = await db.query.polls.findFirst({
-    with: { options: true },
-    orderBy: (polls, { desc }) => [desc(polls.createdAt), desc(polls.id)],
-  });
+const poll=(await listPolls()).at(-1);
   if (!poll || poll.options.length === 0) return null;
   return <HomePollCard variant="split" poll={{
     id: poll.id,

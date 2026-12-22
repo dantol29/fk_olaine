@@ -5,7 +5,7 @@ import { AdminLink } from "@/components/admin/admin-link";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { db } from "@/db/client";
-import { clubPages } from "@/db/schema";
+import { clubPages } from "@/db/queries";
 import { deleteClubPage } from "./actions";
 
 export default async function AdminClubPagesPage() {

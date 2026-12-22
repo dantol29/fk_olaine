@@ -11,10 +11,6 @@ import { cn } from "@/lib/utils";
 
 const EMPTY_RESULTS: SearchResults = { articles: [], players: [], coaches: [], teams: [] };
 
-const AUTHORITY_LOGO: Record<"UEFA" | "LFF", string> = {
-  UEFA: "/uefa-logo.webp",
-  LFF: "/partners/lff.png",
-};
 
 export function GlobalSearchDrawer({ triggerClassName, open: controlledOpen, onOpenChange, finalFocus }: {
   triggerClassName?: string;
@@ -256,16 +252,6 @@ export function GlobalSearchDrawer({ triggerClassName, open: controlledOpen, onO
                               {coach.name}
                             </span>
                             <span className="mt-1 block text-sm text-black/55">{coach.position}</span>
-                            <span className="mt-2 flex items-center gap-1.5 text-xs text-black/55">
-                              <Image
-                                src={AUTHORITY_LOGO[coach.authority]}
-                                alt={coach.authority}
-                                width={16}
-                                height={16}
-                                className="size-4 shrink-0 object-contain"
-                              />
-                              <span className="truncate">{coach.license}</span>
-                            </span>
                           </span>
                         </Link>
                       ))}

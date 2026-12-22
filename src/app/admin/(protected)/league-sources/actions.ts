@@ -1,11 +1,12 @@
 "use server";
 
+import { saveFeed, removeFeed } from "@/db/competitions";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { leagueSources } from "@/db/schema";
+import { leagueSources } from "@/db/queries";
 import { requireAdminSession } from "@/lib/auth";
 import { saveUploadedPhoto } from "@/lib/uploads";
 
@@ -58,22 +59,23 @@ function parseLeagueSourceInput(formData: FormData) {
     standingsUrl: standingsUrl || null,
     topScorersUrl: topScorersUrl || null,
     displayOrder,
+    isScheduled: formData.has("scheduled"),
   } as const;
 }
 
-export async function createLeagueSource(
-  _prevState: { error?: string } | undefined,
-  formData: FormData,
-) {
-  await requireAdminSession();
+export async function createLeagueSource(_prevState: { error?: string } | undefined, formData: FormData) {
+  const actor = await requireAdminSession();
 
   const parsed = parseLeagueSourceInput(formData);
   if ("error" in parsed) return parsed;
 
   let logoUrl: string | null;
-  try { logoUrl = await leagueLogo(formData); }
-  catch (error) { return { error: error instanceof Error ? error.message : "Neizdevās saglabāt logo." }; }
-  await db.insert(leagueSources).values({ ...parsed, logoUrl, createdAt: Date.now() });
+  try {
+    logoUrl = await leagueLogo(formData);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Neizdevās saglabāt logo." };
+  }
+  await saveFeed({ ...parsed, logoUrl }, undefined, actor.id);
   revalidatePath("/admin/league-sources");
   revalidatePath("/speles");
   revalidatePath("/");
@@ -85,7 +87,7 @@ export async function updateLeagueSource(
   _prevState: { error?: string } | undefined,
   formData: FormData,
 ) {
-  await requireAdminSession();
+  const actor = await requireAdminSession();
 
   const parsed = parseLeagueSourceInput(formData);
   if ("error" in parsed) return parsed;
@@ -93,9 +95,12 @@ export async function updateLeagueSource(
   const [source] = await db.select().from(leagueSources).where(eq(leagueSources.id, id));
   if (!source) return { error: "Līgas avots nav atrasts." };
   let logoUrl: string | null;
-  try { logoUrl = await leagueLogo(formData, source.logoUrl); }
-  catch (error) { return { error: error instanceof Error ? error.message : "Neizdevās saglabāt logo." }; }
-  await db.update(leagueSources).set({ ...parsed, logoUrl }).where(eq(leagueSources.id, id));
+  try {
+    logoUrl = await leagueLogo(formData, source.logoUrl);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Neizdevās saglabāt logo." };
+  }
+  await saveFeed({ ...parsed, logoUrl }, id, actor.id);
   revalidatePath("/admin/league-sources");
   revalidatePath("/speles");
   revalidatePath("/");
@@ -103,9 +108,9 @@ export async function updateLeagueSource(
 }
 
 export async function deleteLeagueSource(id: number) {
-  await requireAdminSession();
+  const actor = await requireAdminSession();
 
-  await db.delete(leagueSources).where(eq(leagueSources.id, id));
+  await removeFeed(id, actor.id);
   revalidatePath("/admin/league-sources");
   revalidatePath("/speles");
   revalidatePath("/");

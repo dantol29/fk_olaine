@@ -1,27 +1,23 @@
 import "server-only";
-
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS = 10;
-
-const attempts = new Map<string, { count: number; resetAt: number }>();
-
-/** In-memory fixed-window limiter — fine as long as this runs as a single
- *  persistent Node process (cPanel's "Setup Node.js App"), not serverless
- *  functions, since the counters need to survive between requests. */
-export function checkRateLimit(key: string): boolean {
-  const now = Date.now();
-  const entry = attempts.get(key);
-
-  if (!entry || now > entry.resetAt) {
-    attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= MAX_ATTEMPTS) return false;
-
-  entry.count += 1;
-  return true;
+import { adminLoginLimits as limits } from "@olaine/database/schema";
+import { eq, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+export async function checkRateLimit(key: string) {
+  const now = Date.now(),
+    resetAt = now + 600000;
+  const [row] = await db
+    .insert(limits)
+    .values({ key, count: 1, resetAt })
+    .onConflictDoUpdate({
+      target: limits.key,
+      set: {
+        count: sql`case when reset_at<=${now} then 1 else count+1 end`,
+        resetAt: sql`case when reset_at<=${now} then ${resetAt} else reset_at end`,
+      },
+    })
+    .returning();
+  return row.count <= 10;
 }
-
-export function resetRateLimit(key: string): void {
-  attempts.delete(key);
+export async function resetRateLimit(key: string) {
+  await db.delete(limits).where(eq(limits.key, key));
 }

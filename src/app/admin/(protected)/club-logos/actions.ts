@@ -1,13 +1,11 @@
 "use server";
 
-import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { db } from "@/db/client";
-import { clubLogoNames, clubLogos } from "@/db/schema";
+import { saveLogo, clearLogo } from "@/db/logos";
 import { requireAdminSession } from "@/lib/auth";
-import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
+import { saveUploadedPhoto } from "@/lib/uploads";
 
 function parseNames(formData: FormData): string[] {
   const raw = String(formData.get("names") ?? "");
@@ -21,17 +19,7 @@ function parseNames(formData: FormData): string[] {
   ];
 }
 
-async function syncClubLogoNames(clubLogoId: number, names: string[]) {
-  await db.delete(clubLogoNames).where(eq(clubLogoNames.clubLogoId, clubLogoId));
-  if (names.length > 0) {
-    await db.insert(clubLogoNames).values(names.map((name) => ({ clubLogoId, name })));
-  }
-}
-
-export async function createClubLogo(
-  _prevState: { error?: string } | undefined,
-  formData: FormData,
-) {
+export async function createClubLogo(_prevState: { error?: string } | undefined, formData: FormData) {
   await requireAdminSession();
 
   const names = parseNames(formData);
@@ -49,12 +37,7 @@ export async function createClubLogo(
     return { error: (error as Error).message };
   }
 
-  const [inserted] = await db
-    .insert(clubLogos)
-    .values({ logoUrl, createdAt: Date.now() })
-    .returning({ id: clubLogos.id });
-  await syncClubLogoNames(inserted.id, names);
-
+  await saveLogo(names, logoUrl);
   revalidatePath("/admin/club-logos");
   redirect("/admin/club-logos");
 }
@@ -78,16 +61,8 @@ export async function updateClubLogo(
     } catch (error) {
       return { error: (error as Error).message };
     }
-    const [existing] = await db
-      .select({ logoUrl: clubLogos.logoUrl })
-      .from(clubLogos)
-      .where(eq(clubLogos.id, id));
-    await deleteUploadedPhoto(existing?.logoUrl ?? null);
-    await db.update(clubLogos).set({ logoUrl: newLogoUrl }).where(eq(clubLogos.id, id));
-  }
-
-  await syncClubLogoNames(id, names);
-
+    await saveLogo(names, newLogoUrl, id);
+  } else await saveLogo(names, undefined, id);
   revalidatePath("/admin/club-logos");
   redirect("/admin/club-logos");
 }
@@ -95,12 +70,6 @@ export async function updateClubLogo(
 export async function deleteClubLogo(id: number) {
   await requireAdminSession();
 
-  const [existing] = await db
-    .select({ logoUrl: clubLogos.logoUrl })
-    .from(clubLogos)
-    .where(eq(clubLogos.id, id));
-  await deleteUploadedPhoto(existing?.logoUrl ?? null);
-
-  await db.delete(clubLogos).where(eq(clubLogos.id, id));
+  await clearLogo(id);
   revalidatePath("/admin/club-logos");
 }

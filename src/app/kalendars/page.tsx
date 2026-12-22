@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { asc } from "drizzle-orm";
-import { db } from "@/db/client";
-import { teams as teamsTable } from "@/db/schema";
+import { publicTeamOptions } from "@/db/queries";
 
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -23,7 +21,7 @@ export default async function KalendarsPage() {
   const [events, leagues, teams] = await Promise.all([
     getScheduleForRange(new Date(Date.UTC(year - 1, 0, 1)), new Date(Date.UTC(year + 1, 11, 31, 12))),
     getLeagueLogosForDisplay(),
-    db.select({ id: teamsTable.id, name: teamsTable.name }).from(teamsTable).orderBy(asc(teamsTable.sort), asc(teamsTable.name)),
+    publicTeamOptions(),
   ]);
   return <><SiteHeader /><main className="bg-white"><CalendarDirectory events={events} leagues={leagues} teamOptions={teams} today={today} minMonth={`${year - 1}-01`} maxMonth={`${year + 1}-12`} /></main><SiteFooter /></>;
 }

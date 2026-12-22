@@ -1,8 +1,8 @@
+import { roster } from "@/db/queries";
 import Image from "next/image";
 import { UserRound } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { db } from "@/db/client";
 
 type TopScorer = {
   id: number;
@@ -15,9 +15,7 @@ type TopScorer = {
 };
 
 async function getTopScorers(limit: number): Promise<TopScorer[]> {
-  const rows = await db.query.players.findMany({
-    with: { playerTeams: { with: { team: true } } },
-  });
+  const rows = (await roster()).players;
 
   return rows
     .map((player) => {

@@ -10,6 +10,7 @@ function LoginForm() {
   const [state, formAction, pending] = useActionState(login, undefined);
 
   return <form action={formAction} className="bg-black px-4 pt-1 pb-4 text-white">
+    <label className="mb-3 flex h-12 items-center gap-3 rounded-full bg-club-navy-light px-4"><UserRound className="size-6"/><input className="min-w-0 flex-1 outline-none" name="login" aria-label="Lietotājvārds" defaultValue="admin" required autoComplete="username"/></label>
     <label htmlFor="login-password" className="sr-only">Parole</label>
     <div className="flex h-12 items-center gap-3 rounded-full bg-club-navy-light px-4">
       <LockKeyhole className="size-6 shrink-0" strokeWidth={1.5} aria-hidden="true" />

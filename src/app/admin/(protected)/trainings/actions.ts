@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { trainings } from "@/db/schema";
+import {TRAINING_TITLE} from "@/db/queries";
+import {and} from "drizzle-orm";
+import { events as trainings } from "@olaine/database/schema";
 import { requireAdminSession } from "@/lib/auth";
 import { parseTrainingInput } from "@/lib/training-input";
 import { saveTraining } from "@/lib/training-store";
@@ -52,7 +54,7 @@ export async function updateTraining(
 export async function deleteTraining(id: number) {
   await requireAdminSession();
 
-  await db.delete(trainings).where(eq(trainings.id, id));
+  await db.delete(trainings).where(and(eq(trainings.id,id),eq(trainings.title,TRAINING_TITLE)));
   revalidatePath("/");
   revalidatePath("/admin/trainings");
   revalidatePath("/kalendars");

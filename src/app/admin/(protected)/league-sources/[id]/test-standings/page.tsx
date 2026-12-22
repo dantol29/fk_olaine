@@ -4,7 +4,7 @@ import { AdminLink } from "@/components/admin/admin-link";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { leagueSources } from "@/db/schema";
+import { leagueSources } from "@/db/queries";
 import { getStandings, type StandingRow } from "@/lib/standings";
 
 export default async function AdminLeagueSourceTestStandingsPage({

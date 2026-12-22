@@ -57,3 +57,5 @@ local.db-*
 
 # the last backup made by scripts/backup-db.sh and its restore commands (on the host)
 /.last-backup
+
+*.before-1.1.0-*.bak

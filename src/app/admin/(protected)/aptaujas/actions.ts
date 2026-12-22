@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { pollOptions, polls } from "@/db/schema";
+import { pollOptions, polls } from "@olaine/database/schema";
 import { requireAdminSession } from "@/lib/auth";
 
 function revalidatePollPaths() {

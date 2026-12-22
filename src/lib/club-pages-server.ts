@@ -3,7 +3,7 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { clubPages } from "@/db/schema";
+import { clubPages } from "@/db/queries";
 
 export async function getPublishedClubPages() {
   return db

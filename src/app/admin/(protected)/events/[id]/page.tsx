@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { events, teams } from "@/db/schema";
+import { eventWithTeams, teams } from "@/db/queries";
 
 import { EventForm } from "./event-form";
 
@@ -19,7 +18,7 @@ export default async function AdminEventFormPage({
   }
 
   const eventId = Number(id);
-  const event = await db.query.events.findFirst({ where: eq(events.id, eventId), with: { eventTeams: true } });
+  const event = await eventWithTeams(eventId);
   if (!event) notFound();
 
   return <EventForm mode="edit" event={{ ...event, teamIds: event.eventTeams.map((link) => link.teamId) }} teamOptions={teamOptions} />;

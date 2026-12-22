@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useActionState } from "react";
 
 import { createPlayer, updatePlayer } from "../actions";
-import { NATIONALITIES } from "@/lib/nationality";
+
 
 type Player = {
   id: number;
@@ -14,14 +14,15 @@ type Player = {
   number: number | null;
   position: string | null;
   nationality: string;
-  playerTeams: { teamId: number; goals: number }[];
+  status:string;isVisible:boolean;adminNote:string|null;
+  playerTeams: { teamId: number }[];
 };
 type TeamOption = { id: number; name: string };
 
 export function PlayerForm(
-  props:
+  props: {nationalities:{code:string;name:string}[]} & (
     | { mode: "create"; teamOptions: TeamOption[] }
-    | { mode: "edit"; player: Player; teamOptions: TeamOption[] },
+    | { mode: "edit"; player: Player; teamOptions: TeamOption[] }),
 ) {
   const action = props.mode === "create" ? createPlayer : updatePlayer.bind(null, props.player.id);
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -82,19 +83,14 @@ export function PlayerForm(
       <label className="mt-4 block text-sm font-semibold text-black">
         Pilsonība
         <select name="nationality" defaultValue={player?.nationality ?? "LV"} className="mt-1.5 w-full rounded-none border border-black/15 px-3 py-2 text-sm">
-          {NATIONALITIES.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
+          {props.nationalities.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
         </select>
       </label>
 
       <fieldset className="mt-4">
-        <legend className="text-sm font-semibold text-black">Komandas un gūtie vārti</legend>
-        <p className="mt-1 text-xs text-black/45">
-          Gūtie vārti tiek uzskaitīti atsevišķi katrai komandai/līgai — spēlētājs, kurš spēlē
-          vairākās komandās, var tajās būt guvis atšķirīgu vārtu skaitu.
-        </p>
+        <legend className="text-sm font-semibold text-black">Komandas</legend>
         <div className="mt-1.5 flex flex-col gap-2">
           {props.teamOptions.map((team) => {
-            const existingGoals = player?.playerTeams.find((pt) => pt.teamId === team.id)?.goals ?? 0;
             return (
               <div key={team.id} className="flex items-center gap-3">
                 <label className="flex flex-1 items-center gap-2 text-sm text-black">
@@ -106,15 +102,6 @@ export function PlayerForm(
                   />
                   {team.name}
                 </label>
-                <input
-                  type="number"
-                  name={`goals-${team.id}`}
-                  min={0}
-                  step={1}
-                  placeholder="Vārti"
-                  defaultValue={existingGoals}
-                  className="w-20 rounded-none border border-black/15 px-2 py-1 text-sm text-black outline-none focus:border-black"
-                />
               </div>
             );
           })}
@@ -146,6 +133,17 @@ export function PlayerForm(
         )}
       </div>
 
+      <div className="my-6 border-t border-black/15 pt-4 text-sm">
+        <label className="block font-semibold">Spēlētāja statuss
+          <select className="mt-2 w-full border border-black/15 px-3" name="status" defaultValue={player?.status??"active"}>
+           <option value="active">Aktīvs</option><option value="former">Bijušais spēlētājs</option><option value="external">Cita kluba spēlētājs</option>
+          </select>
+        </label>
+        <label className="my-4 flex items-center gap-2"><input type="checkbox" name="isVisible" defaultChecked={player?.isVisible??true}/>Rādīt spēlētāju publiskajā vietnē</label>
+        <label className="block font-semibold">Piezīme tikai administrācijai
+          <textarea name="adminNote" maxLength={1000} defaultValue={player?.adminNote??""} rows={3} className="mt-2 w-full border border-black/15 p-3 font-normal" placeholder="Piemēram, kā atšķirt vārdabrāļus"/>
+        </label>
+      </div>
       {state?.error && <p className="mt-3 text-sm font-semibold text-club-red">{state.error}</p>}
 
       <button

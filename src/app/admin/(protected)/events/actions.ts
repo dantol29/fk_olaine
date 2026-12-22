@@ -1,11 +1,14 @@
 "use server";
 
+import {saveEvent} from "@/db/content";
+import {events as records} from "@olaine/database/schema";
 import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { eventTeams, events, teams } from "@/db/schema";
+import { events, teams } from "@/db/queries";
+import { eventTeams } from "@olaine/database/schema";
 import { requireAdminSession } from "@/lib/auth";
 import { parseEventInput } from "@/lib/event-input";
 import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
@@ -113,7 +116,7 @@ export async function createEvent(
   if ("error" in resolved) return resolved;
 
   await savingPhotos(resolved, () => db.transaction(async (tx) => {
-    const [inserted] = await tx.insert(events).values({ ...eventFields, ...resolved.photos, createdAt: Date.now() }).returning({ id: events.id });
+    const inserted = await saveEvent(tx,{ ...eventFields,...resolved.photos });
     await syncEventTeams(tx, inserted.id, teamIds);
   }));
   revalidateEventPages();
@@ -138,7 +141,7 @@ export async function updateEvent(
   if ("error" in resolved) return resolved;
 
   await savingPhotos(resolved, () => db.transaction(async (tx) => {
-    await tx.update(events).set({ ...eventFields, ...resolved.photos }).where(eq(events.id, id));
+    await saveEvent(tx,{ ...eventFields,...resolved.photos },id);
     await syncEventTeams(tx, id, teamIds);
   }));
   await deletePhotos(resolved.replaced);
@@ -150,7 +153,8 @@ export async function deleteEvent(id: number) {
   await requireAdminSession();
 
   const [existing] = await db.select({ image: events.image, gallery: events.gallery }).from(events).where(eq(events.id, id));
-  await db.delete(events).where(eq(events.id, id));
+  if(!existing)return;
+  await db.delete(records).where(eq(records.id, id));
   if (existing) await deletePhotos([...(existing.image ? [existing.image] : []), ...galleryUrls(existing.gallery)]);
   revalidateEventPages();
 }

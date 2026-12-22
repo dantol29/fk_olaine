@@ -1,6 +1,7 @@
+import { publicTrainings } from "@/db/queries";
 import "server-only";
 import { cache } from "react";
-import { db } from "@/db/client";
+
 import { toDateKey } from "@/lib/calendar";
 import { MONTHS } from "@/lib/games";
 
@@ -17,22 +18,25 @@ export type TrainingListItem = {
   location: string;
   teamName: string;
   teamNames: string[];
+  teamIds:number[];
   coaches: TrainingCoach[];
   isPast: boolean;
 };
 
 /** Every training session on file, for the public /treninji listing.
  *  Server-only: never import this from a "use client" component. */
-export const getAllTrainingsFromDb = cache(async function getAllTrainingsFromDb(): Promise<TrainingListItem[]> {
+export const getAllTrainingsFromDb = cache(async function getAllTrainingsFromDb(): Promise<
+  TrainingListItem[]
+> {
   try {
     const todayKey = toDateKey(new Date());
-    const rows = await db.query.trainings.findMany({
-      with: { trainingTeams: { with: { team: true } }, trainingCoaches: { with: { coach: true } } },
-      orderBy: (table, { asc }) => [asc(table.date), asc(table.startTime)],
-    });
+    const rows = await publicTrainings();
 
     return rows.map((row) => {
-      const teamNames = row.trainingTeams.slice().sort((a, b) => a.team.sort - b.team.sort || a.team.name.localeCompare(b.team.name, "lv")).map(({ team }) => team.name);
+      const teamNames = row.trainingTeams
+        .slice()
+        .sort((a, b) => a.team.sort - b.team.sort || a.team.name.localeCompare(b.team.name, "lv"))
+        .map(({ team }) => team.name);
       const [year, month, day] = row.date.split("-").map(Number);
       return {
         id: row.id,
@@ -45,7 +49,11 @@ export const getAllTrainingsFromDb = cache(async function getAllTrainingsFromDb(
         location: row.location,
         teamName: teamNames.join(", "),
         teamNames,
-        coaches: row.trainingCoaches.map(({ coach }) => ({ name: coach.name, photoUrl: coach.photoUrl })),
+        teamIds:row.trainingTeams.map(t=>t.teamId),
+        coaches: row.trainingCoaches.map(({ coach }) => ({
+          name: coach.name,
+          photoUrl: coach.photo?.url ?? null,
+        })),
         isPast: row.date < todayKey,
       };
     });

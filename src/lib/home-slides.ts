@@ -1,15 +1,13 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { siteSettings } from "@/db/schema";
-
-/** The shared settings field contains one homepage image URL per line. */
-export function parseHomeSlides(value: string | null | undefined): string[] {
-  return (value ?? "").split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
-}
+import { homePhotos, photos } from "@olaine/database/schema";
 
 export async function getHomeSlides(): Promise<string[]> {
-  const [row] = await db.select({ images: siteSettings.sakumlapasAtteli })
-    .from(siteSettings).where(eq(siteSettings.id, 1));
-  return parseHomeSlides(row?.images);
+  const rows = await db
+    .select({ url: photos.url })
+    .from(homePhotos)
+    .innerJoin(photos, eq(photos.id, homePhotos.photoId))
+    .orderBy(homePhotos.position);
+  return rows.map((row) => row.url);
 }

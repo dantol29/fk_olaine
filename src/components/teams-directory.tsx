@@ -18,6 +18,7 @@ const POSITIONS = [
   { key: "defender", label: "Aizsargi" },
   { key: "midfielder", label: "Pussargi" },
   { key: "forward", label: "Uzbrucēji" },
+  { key:"other",label:"Citi spēlētāji" },
 ] as const;
 
 function Name({ name }: { name: string }) {
@@ -40,7 +41,7 @@ export function TeamsDirectory({ teams }: { teams: Teams }) {
   const groups = POSITIONS.map((position) => ({
     ...position,
     players: team?.players.filter((item) => {
-      const assigned = POSITIONS.some((entry) => entry.key === item.position) ? item.position : "defender";
+      const assigned = POSITIONS.some((entry) => entry.key === item.position) ? item.position : "other";
       return assigned === position.key;
     }) ?? [],
   }));

@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 
-const version = process.argv[2] ?? "0.1.0";
-if (!/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/i.test(version)) throw new Error("Provide an exact package version, such as 0.1.0.");
+const version = process.argv[2] ?? "1.1.0";
+if (!/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/i.test(version)) throw new Error("Provide an exact package version, such as 1.1.0.");
 if (process.argv.includes("--token-stdin")) {
   const input = createInterface({ input: process.stdin, terminal: false });
   process.env.NODE_AUTH_TOKEN = await new Promise((resolve, reject) => {

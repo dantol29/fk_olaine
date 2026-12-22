@@ -2,8 +2,7 @@ import "server-only";
 
 import { like, or } from "drizzle-orm";
 
-import { db } from "@/db/client";
-import { articles, coaches, players, teams } from "@/db/schema";
+import { listArticles, roster, articles } from "@/db/queries";
 import { articlePath } from "@/lib/article-path";
 
 const RESULT_LIMIT = 5;
@@ -16,8 +15,6 @@ export type SearchResults = {
     name: string;
     position: string;
     photoUrl: string | null;
-    license: string;
-    authority: "UEFA" | "LFF";
   }[];
   teams: { id: number; name: string }[];
 };
@@ -33,28 +30,14 @@ export async function searchSite(query: string): Promise<SearchResults> {
 
   const pattern = `%${q}%`;
 
-  const [articleRows, playerRows, coachRows, teamRows] = await Promise.all([
-    db.query.articles.findMany({
-      where: or(like(articles.title, pattern), like(articles.excerpt, pattern)),
-      orderBy: (articles, { desc }) => [desc(articles.date)],
-      limit: RESULT_LIMIT,
-    }),
-    db.query.players.findMany({
-      where: like(players.name, pattern),
-      with: { playerTeams: { with: { team: true } } },
-      limit: RESULT_LIMIT,
-    }),
-    db.query.coaches.findMany({
-      where: like(coaches.name, pattern),
-      limit: RESULT_LIMIT,
-    }),
-    db.query.teams.findMany({
-      where: like(teams.name, pattern),
-      orderBy: (table, { asc }) => [asc(table.sort), asc(table.name)],
-      limit: RESULT_LIMIT,
-    }),
+  const [articleRows, club] = await Promise.all([
+    listArticles().where(or(like(articles.title, pattern), like(articles.excerpt, pattern))).limit(RESULT_LIMIT),
+    roster(),
   ]);
-
+  const matches = (item: {name:string}) => item.name.toLocaleLowerCase("lv").includes(q.toLocaleLowerCase("lv"));
+  const playerRows = club.players.filter(matches).slice(0,RESULT_LIMIT);
+  const coachRows = club.coaches.filter(matches).slice(0,RESULT_LIMIT);
+  const teamRows = club.teams.filter(matches).slice(0,RESULT_LIMIT);
   return {
     articles: articleRows.map((article) => ({
       slug: article.slug,
@@ -74,8 +57,6 @@ export async function searchSite(query: string): Promise<SearchResults> {
       name: coach.name,
       position: coach.position,
       photoUrl: coach.photoUrl,
-      license: coach.license,
-      authority: coach.authority,
     })),
     teams: teamRows.map((team) => ({ id: team.id, name: team.name })),
   };

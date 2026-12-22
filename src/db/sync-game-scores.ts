@@ -1,7 +1,7 @@
 import "dotenv/config";
 
 import { db } from "@/db/client";
-import { leagueSources } from "@/db/schema";
+import { leagueSources } from "@/db/queries";
 import { scrapeFixtures } from "@/lib/fixtures";
 import { updateFixtureScores } from "@/lib/fixture-scores";
 

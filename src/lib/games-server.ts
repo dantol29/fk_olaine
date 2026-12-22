@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { and, eq, gt, gte, inArray, or } from "drizzle-orm";
+import { isNull, and, eq, gt, gte, inArray, or } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { games as gamesTable, leagueSources, teams as teamsTable } from "@/db/schema";
+import { games as gamesTable, leagueSources, teams as teamsTable } from "@/db/queries";
+import { fixtureFields, fixtureResult } from "@/db/public-fixtures";
 import { toDateKey } from "@/lib/calendar";
 import { resolveClubLogos } from "@/lib/club-logos";
 import { colorFor, initialsFor, MONTHS, type Team, type UpcomingGame } from "@/lib/games";
@@ -34,28 +35,62 @@ function weekdayAbbrFor(dateKey: string): string {
   return WEEKDAY_ABBR[weekday] ?? "";
 }
 
-export type HeaderMatch = { home: Team; away: Team; label: string; date: string; time: string; venue: string };
+export type HeaderMatch = {
+  home: Team;
+  away: Team;
+  label: string;
+  date: string;
+  time: string;
+  venue: string;
+};
 
 export const getNextMatch = cache(async function getNextMatch(): Promise<HeaderMatch | null> {
   try {
     const now = new Date();
     const today = toDateKey(now);
     const time = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Riga", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      timeZone: "Europe/Riga",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
     }).format(now);
-    const [game] = await db.select({
-      home: gamesTable.homeTeam, away: gamesTable.awayTeam,
-      date: gamesTable.date, time: gamesTable.startTime, team: teamsTable.name, venue: gamesTable.location,
-    }).from(gamesTable).innerJoin(teamsTable, eq(gamesTable.teamId, teamsTable.id))
-      .where(or(gt(gamesTable.date, today), and(eq(gamesTable.date, today), gte(gamesTable.startTime, time))))
-      .orderBy(gamesTable.date, gamesTable.startTime).limit(1);
+    const [game] = await db
+      .select({
+        ourSide: gamesTable.ourSide,
+        opponentLogo: gamesTable.opponentLogo,
+        home: gamesTable.homeTeam,
+        away: gamesTable.awayTeam,
+        date: gamesTable.date,
+        time: gamesTable.startTime,
+        team: teamsTable.publicName,
+        venue: gamesTable.location,
+      })
+      .from(gamesTable)
+      .innerJoin(teamsTable, eq(gamesTable.teamId, teamsTable.id))
+      .where(
+        and(
+          eq(teamsTable.isActive, true),
+          eq(gamesTable.currentSeason, 1),
+          isNull(gamesTable.homeScore),
+          eq(gamesTable.status, "normal"),
+          or(gt(gamesTable.date, today), and(eq(gamesTable.date, today), gte(gamesTable.startTime, time))),
+        ),
+      )
+      .orderBy(gamesTable.date, gamesTable.startTime)
+      .limit(1);
     if (!game) return null;
     const [, month, day] = game.date.split("-");
     const displayDate = `${Number(day)}. ${["jan", "feb", "mar", "apr", "mai", "jūn", "jūl", "aug", "sep", "okt", "nov", "dec"][Number(month) - 1]}`;
     const logos = await resolveClubLogos([game.home, game.away]);
     return {
-      home: teamDisplay(game.home, logos.get(game.home) ?? null),
-      away: teamDisplay(game.away, logos.get(game.away) ?? null),
+      home: teamDisplay(
+        game.home,
+        (game.ourSide === "away" ? game.opponentLogo : null) ?? logos.get(game.home) ?? null,
+      ),
+      away: teamDisplay(
+        game.away,
+        (game.ourSide === "home" ? game.opponentLogo : null) ?? logos.get(game.away) ?? null,
+      ),
       date: displayDate,
       time: game.time,
       venue: game.venue,
@@ -76,9 +111,28 @@ export const getUpcomingGamesFromDb = cache(async function getUpcomingGamesFromD
   try {
     const todayKey = toDateKey(new Date());
     const rows = await db
-      .select()
+      .select({
+        id: gamesTable.id,
+        date: gamesTable.date,
+        startTime: gamesTable.startTime,
+        league: gamesTable.league,
+        homeTeam: gamesTable.homeTeam,
+        awayTeam: gamesTable.awayTeam,
+        location: gamesTable.location,
+        ourSide: gamesTable.ourSide,
+        opponentLogo: gamesTable.opponentLogo,
+      })
       .from(gamesTable)
-      .where(gte(gamesTable.date, todayKey))
+      .innerJoin(teamsTable, eq(teamsTable.id, gamesTable.teamId))
+      .where(
+        and(
+          eq(teamsTable.isActive, true),
+          eq(gamesTable.currentSeason, 1),
+          isNull(gamesTable.homeScore),
+          eq(gamesTable.status, "normal"),
+          gte(gamesTable.date, todayKey),
+        ),
+      )
       .orderBy(gamesTable.date, gamesTable.startTime)
       .limit(limit);
 
@@ -94,8 +148,14 @@ export const getUpcomingGamesFromDb = cache(async function getUpcomingGamesFromD
         weekday: weekdayAbbrFor(row.date),
         time: row.startTime,
         league: row.league ?? "Draudzības spēle",
-        home: teamDisplay(row.homeTeam, logos.get(row.homeTeam) ?? null),
-        away: teamDisplay(row.awayTeam, logos.get(row.awayTeam) ?? null),
+        home: teamDisplay(
+          row.homeTeam,
+          (row.ourSide === "away" ? row.opponentLogo : null) ?? logos.get(row.homeTeam) ?? null,
+        ),
+        away: teamDisplay(
+          row.awayTeam,
+          (row.ourSide === "home" ? row.opponentLogo : null) ?? logos.get(row.awayTeam) ?? null,
+        ),
         venue: row.location,
       };
     });
@@ -105,6 +165,19 @@ export const getUpcomingGamesFromDb = cache(async function getUpcomingGamesFromD
 });
 
 export type GameListItem = UpcomingGame & {
+  teamId: number;
+  seasonId: number;
+  seasonName: string;
+  sportName: string;
+  currentSeason: boolean;
+  isScoreless: boolean;
+  technical: boolean;
+  extraTime: boolean;
+  homePenalties: number | null;
+  awayPenalties: number | null;
+  round: string | null;
+  attendance: number | null;
+  ourSide?: "home" | "away" | null;
   leagueSourceId?: number | null;
   endTime?: string;
   fixturesUrl?: string | null;
@@ -119,12 +192,15 @@ export type GameListItem = UpcomingGame & {
 
 /** Every game on file — upcoming and past — for the public /speles listing.
  *  Server-only: never import this from a "use client" component. */
-export const getAllGamesFromDb = cache(async function getAllGamesFromDb(): Promise<GameListItem[]> {
+export const getAllGamesFromDb = cache(async function getAllGamesFromDb(
+  id?: number,
+): Promise<GameListItem[]> {
   try {
     const todayKey = toDateKey(new Date());
     const rows = await db
       .select({
         id: gamesTable.id,
+        ourSide: gamesTable.ourSide,
         teamId: gamesTable.teamId,
         leagueSourceId: gamesTable.leagueSourceId,
         homeTeam: gamesTable.homeTeam,
@@ -136,15 +212,33 @@ export const getAllGamesFromDb = cache(async function getAllGamesFromDb(): Promi
         endTime: gamesTable.endTime,
         location: gamesTable.location,
         league: gamesTable.league,
-        teamName: teamsTable.name,
+        teamName: teamsTable.publicName,
+        ...fixtureFields,
       })
       .from(gamesTable)
       .innerJoin(teamsTable, eq(gamesTable.teamId, teamsTable.id))
+      .where(
+        and(
+          id === undefined ? undefined : eq(gamesTable.id, id),
+          eq(teamsTable.isActive, true),
+          inArray(gamesTable.status, ["normal", "technical"]),
+        ),
+      )
       .orderBy(gamesTable.date, gamesTable.startTime);
 
     const [logos, sources] = await Promise.all([
       resolveClubLogos(rows.flatMap((row) => [row.homeTeam, row.awayTeam])),
-      rows.length > 0 ? db.select({ id: leagueSources.id, teamId: leagueSources.teamId, label: leagueSources.label, url: leagueSources.url }).from(leagueSources).where(inArray(leagueSources.teamId, [...new Set(rows.map((row) => row.teamId))])) : Promise.resolve([]),
+      rows.length > 0
+        ? db
+            .select({
+              id: leagueSources.id,
+              teamId: leagueSources.teamId,
+              label: leagueSources.label,
+              url: leagueSources.url,
+            })
+            .from(leagueSources)
+            .where(inArray(leagueSources.teamId, [...new Set(rows.map((row) => row.teamId))]))
+        : Promise.resolve([]),
     ]);
 
     return rows.map((row) => {
@@ -153,6 +247,7 @@ export const getAllGamesFromDb = cache(async function getAllGamesFromDb(): Promi
       const source = teamSources.find((source) => source.id === row.leagueSourceId);
       return {
         id: row.id,
+        ourSide: row.ourSide,
         day: String(day).padStart(2, "0"),
         month: MONTHS[month - 1] ?? "",
         year: String(year),
@@ -161,15 +256,20 @@ export const getAllGamesFromDb = cache(async function getAllGamesFromDb(): Promi
         endTime: row.endTime,
         leagueSourceId: row.leagueSourceId,
         fixturesUrl: source?.url ?? null,
-        homeScore: row.homeScore,
-        awayScore: row.awayScore,
+        ...fixtureResult(row),
         league: source?.label ?? row.league ?? "Draudzības spēle",
-        home: teamDisplay(row.homeTeam, logos.get(row.homeTeam) ?? null),
-        away: teamDisplay(row.awayTeam, logos.get(row.awayTeam) ?? null),
+        home: teamDisplay(
+          row.homeTeam,
+          (row.ourSide === "away" ? row.opponentLogo : null) ?? logos.get(row.homeTeam) ?? null,
+        ),
+        away: teamDisplay(
+          row.awayTeam,
+          (row.ourSide === "home" ? row.opponentLogo : null) ?? logos.get(row.awayTeam) ?? null,
+        ),
         venue: row.location,
         teamName: row.teamName,
         rawDate: row.date,
-        isPast: row.date < todayKey,
+        isPast: row.status === "technical" || row.homeScore !== null || row.date < todayKey,
       };
     });
   } catch {

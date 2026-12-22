@@ -4,7 +4,7 @@ import { AdminLink } from "@/components/admin/admin-link";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { db } from "@/db/client";
-import { events } from "@/db/schema";
+import { events } from "@/db/queries";
 import { getTeamsByEvent } from "@/lib/events-server";
 
 import { deleteEvent } from "./actions";

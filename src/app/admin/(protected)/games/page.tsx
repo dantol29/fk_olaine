@@ -6,7 +6,7 @@ import { AdminLink } from "@/components/admin/admin-link";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { db } from "@/db/client";
-import { games, teams } from "@/db/schema";
+import { games, teams } from "@/db/queries";
 import { resolveClubLogos } from "@/lib/club-logos";
 import { colorFor, initialsFor } from "@/lib/games";
 import { cn } from "@/lib/utils";
@@ -49,6 +49,7 @@ export default async function AdminGamesPage() {
   const rows = await db
     .select({
       id: games.id,
+      status: games.status, homeScore:games.homeScore,awayScore:games.awayScore,
       homeTeam: games.homeTeam,
       awayTeam: games.awayTeam,
       date: games.date,
@@ -99,7 +100,8 @@ export default async function AdminGamesPage() {
               <td className="p-4 text-black/55">
                 {game.startTime}–{game.endTime}
               </td>
-              <td className="p-4 font-semibold text-black">{game.teamName}</td>
+              <td className="p-4 font-semibold text-black">{game.teamName}
+{game.status!=="normal"&&<span className="block text-xs text-club-red">{{cancelled:"Atcelta",technical:"Tehniskais rezultāts",postponed:"Pārcelta"}[game.status]}</span>}</td>
               <td className="p-4 text-black/55">
                 <ClubBadge name={game.homeTeam} logo={logos.get(game.homeTeam) ?? null} />
               </td>
@@ -110,6 +112,7 @@ export default async function AdminGamesPage() {
               <td className="p-4 text-black/55">{game.location}</td>
               <td className="p-4 text-right">
                 <div className="flex items-center justify-end gap-4">
+                  <AdminLink className="whitespace-nowrap font-semibold text-club-navy underline underline-offset-4" href={`/admin/games/${game.id}/protocol`}>{game.homeScore!==null?`${game.homeScore} : ${game.awayScore} · `:""}Protokols</AdminLink>
                   <AdminLink
                     href={`/admin/games/${game.id}`}
                     aria-label={`Rediģēt spēli "${game.homeTeam} – ${game.awayTeam}"`}

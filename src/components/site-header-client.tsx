@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, Search, X } from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { GlobalSearchDrawer } from "@/components/global-search-drawer";
 import { JoinClubDrawer } from "@/components/join-club-drawer";
 import { LoginDrawer } from "@/components/login-drawer";

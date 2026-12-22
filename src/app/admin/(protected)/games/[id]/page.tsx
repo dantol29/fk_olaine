@@ -1,9 +1,11 @@
+import {AdminLink} from "@/components/admin/admin-link";
+import {sports,championships,venues} from "@olaine/database/schema";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { WeekCalendar } from "@/components/week-calendar";
 import { db } from "@/db/client";
-import { games, leagueSources, teams } from "@/db/schema";
+import { games, leagueSources, teams } from "@/db/queries";
 import { getScheduleForWeekBrowsing, type CalendarEvent } from "@/lib/calendar";
 
 import { GameForm } from "./game-form";
@@ -18,6 +20,8 @@ export default async function AdminGameFormPage({
 
   const leagueOptions = await db.select().from(leagueSources).orderBy(leagueSources.label);
 
+  const competitions=await db.select({sportId:sports.id,name:championships.name,current:championships.isCurrent}).from(championships).innerJoin(sports,eq(sports.currentSeasonId,championships.seasonId));
+  const places=await db.select({name:venues.name}).from(venues).orderBy(venues.name);
   let game = null;
   if (id !== "new") {
     const gameId = Number(id);
@@ -34,10 +38,12 @@ export default async function AdminGameFormPage({
 
   return (
     <div>
+      {game&&<AdminLink href={`/admin/games/${game.id}/protocol`} className="mb-5 inline-block font-semibold underline underline-offset-4">Spēles protokols →</AdminLink>}
+      <datalist id="venues">{places.map(p=><option key={p.name} value={p.name}/>)}</datalist>
       {game ? (
-        <GameForm mode="edit" game={game} teamOptions={teamOptions} leagueOptions={leagueOptions} />
+        <GameForm competitions={competitions} mode="edit" game={game} teamOptions={teamOptions} leagueOptions={leagueOptions} />
       ) : (
-        <GameForm mode="create" teamOptions={teamOptions} leagueOptions={leagueOptions} />
+        <GameForm competitions={competitions} mode="create" teamOptions={teamOptions} leagueOptions={leagueOptions} />
       )}
 
       <div className="mt-10">

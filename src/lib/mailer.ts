@@ -21,7 +21,7 @@ export type SendEmailResult = { sent: true } | { sent: false; error: string };
  *  or the send fails, so a broken/unset mail setup never takes down
  *  whatever triggered the notification (e.g. the sync cron job). Still
  *  logs, but also returns the failure reason so the caller can persist it
- *  somewhere visible (e.g. cronJobStatuses.lastEmailError) instead of it
+ *  somewhere visible (e.g. syncRuns.emailError) instead of it
  *  only ever existing in server logs. */
 export async function sendNotificationEmail({
   to,

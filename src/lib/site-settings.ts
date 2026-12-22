@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { siteSettings } from "@/db/schema";
+import { siteSettings } from "@olaine/database/schema";
 
 export type SiteSettings = {
   legalName: string;

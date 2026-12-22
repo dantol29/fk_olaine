@@ -1,7 +1,10 @@
-import { and, eq, gte, lte, sql } from "drizzle-orm";
-
 import { db } from "@/db/client";
-import { events, games, leagueSources, teams, trainings } from "@/db/schema";
+import { fixtureFields, fixtureResult } from "@/db/public-fixtures";
+import { publicTrainings, listTrainings } from "@/db/queries";
+import { and, inArray, eq, gte, lte, sql } from "drizzle-orm";
+
+import { events, games, leagueSources, teams } from "@/db/queries";
+import { events as trainings } from "@olaine/database/schema";
 import { resolveClubLogos } from "@/lib/club-logos";
 import { eventPath, formatEventSpan, splitIntoDays } from "@/lib/events";
 import { getTeamsByEvent } from "@/lib/events-server";
@@ -136,8 +139,7 @@ export function rigaWallClockToUtc(
     second: "2-digit",
     hour12: false,
   }).formatToParts(new Date(guessUtc));
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value ?? "0");
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
 
   const rigaAsUtc = Date.UTC(
     get("year"),
@@ -150,18 +152,20 @@ export function rigaWallClockToUtc(
   return new Date(guessUtc - (rigaAsUtc - guessUtc));
 }
 
-async function getAdminTrainingEvents(after: Date, before: Date): Promise<CalendarEvent[]> {
+async function getAdminTrainingEvents(after: Date, before: Date, admin: boolean): Promise<CalendarEvent[]> {
   const afterKey = toDateKey(after);
   const beforeKey = toDateKey(before);
 
-  const rows = await db.query.trainings.findMany({
-    where: and(gte(trainings.date, afterKey), lte(trainings.date, beforeKey)),
-    with: { trainingTeams: { with: { team: true } }, trainingCoaches: { with: { coach: true } } },
-  });
+  const rows = await (admin ? listTrainings : publicTrainings)(
+    and(gte(trainings.date, afterKey), lte(trainings.date, beforeKey)),
+  );
   const todayKey = toDateKey(new Date());
 
   return rows.map((row) => {
-    const teamNames = row.trainingTeams.slice().sort((a, b) => a.team.sort - b.team.sort || a.team.name.localeCompare(b.team.name, "lv")).map(({ team }) => team.name);
+    const teamNames = row.trainingTeams
+      .slice()
+      .sort((a, b) => a.team.sort - b.team.sort || a.team.name.localeCompare(b.team.name, "lv"))
+      .map(({ team }) => team.name);
     const teamName = teamNames.join(", ");
     const [year, month, day] = dateKeyToParts(row.date);
     const start = rigaWallClockToUtc(year, month, day, ...timeToParts(row.startTime));
@@ -188,7 +192,11 @@ async function getAdminTrainingEvents(after: Date, before: Date): Promise<Calend
         location: row.location,
         teamName,
         teamNames,
-        coaches: row.trainingCoaches.map(({ coach }) => ({ name: coach.name, photoUrl: coach.photoUrl })),
+        teamIds: row.trainingTeams.map((t) => t.teamId),
+        coaches: row.trainingCoaches.map(({ coach }) => ({
+          name: coach.name,
+          photoUrl: coach.photo?.url ?? null,
+        })),
         isPast: row.date < todayKey,
       },
       ...formatLabels(start, false),
@@ -213,7 +221,9 @@ async function getAdminEvents(after: Date, before: Date): Promise<CalendarEvent[
       })
       .from(events)
       // An event of several days counts on every day it covers, so one that started earlier still shows.
-      .where(and(lte(events.date, beforeKey), gte(sql`coalesce(${events.endDate}, ${events.date})`, afterKey))),
+      .where(
+        and(lte(events.date, beforeKey), gte(sql`coalesce(${events.endDate}, ${events.date})`, afterKey)),
+      ),
     getTeamsByEvent(),
   ]);
 
@@ -233,7 +243,9 @@ async function getAdminEvents(after: Date, before: Date): Promise<CalendarEvent[
       teamNames,
       href: eventPath(row.id, row.title),
       eventId: row.id,
-      ...(pieces.length > 1 ? { span: formatEventSpan(row.date, row.startTime, row.endDate, row.endTime) } : {}),
+      ...(pieces.length > 1
+        ? { span: formatEventSpan(row.date, row.startTime, row.endDate, row.endTime) }
+        : {}),
     };
     return pieces.map((piece) => {
       const middle = piece.part > 1 && piece.part < piece.parts;
@@ -246,13 +258,18 @@ async function getAdminEvents(after: Date, before: Date): Promise<CalendarEvent[
         end: piece.end,
         ...labels,
         // The last day shows when it ends; the first, when it starts; the days between are whole.
-        timeLabel: piece.parts > 1 && piece.part === piece.parts ? `līdz ${row.endTime}` : piece.parts > 1 && piece.part === 1 ? `no ${row.startTime}` : labels.timeLabel,
+        timeLabel:
+          piece.parts > 1 && piece.part === piece.parts
+            ? `līdz ${row.endTime}`
+            : piece.parts > 1 && piece.part === 1
+              ? `no ${row.startTime}`
+              : labels.timeLabel,
       };
     });
   });
 }
 
-async function getAdminGameEvents(after: Date, before: Date): Promise<CalendarEvent[]> {
+async function getAdminGameEvents(after: Date, before: Date, admin: boolean): Promise<CalendarEvent[]> {
   const afterKey = toDateKey(after);
   const beforeKey = toDateKey(before);
 
@@ -271,12 +288,22 @@ async function getAdminGameEvents(after: Date, before: Date): Promise<CalendarEv
       fixturesUrl: leagueSources.url,
       homeScore: games.homeScore,
       awayScore: games.awayScore,
-      teamName: teams.name,
+      teamName: admin ? teams.name : teams.publicName,
+      teamId: teams.id,
+      ourSide: games.ourSide,
+      ...fixtureFields,
     })
     .from(games)
     .innerJoin(teams, eq(games.teamId, teams.id))
     .leftJoin(leagueSources, eq(games.leagueSourceId, leagueSources.id))
-    .where(and(gte(games.date, afterKey), lte(games.date, beforeKey)));
+    .where(
+      and(
+        admin ? undefined : eq(teams.isActive, true),
+        inArray(games.status, ["normal", "technical"]),
+        gte(games.date, afterKey),
+        lte(games.date, beforeKey),
+      ),
+    );
 
   const logos = await resolveClubLogos(rows.flatMap((row) => [row.homeTeam, row.awayTeam]));
   const todayKey = toDateKey(new Date());
@@ -297,8 +324,8 @@ async function getAdminGameEvents(after: Date, before: Date): Promise<CalendarEv
       team: row.teamName,
       homeTeam: row.homeTeam,
       awayTeam: row.awayTeam,
-      homeLogo: logos.get(row.homeTeam) ?? null,
-      awayLogo: logos.get(row.awayTeam) ?? null,
+      homeLogo: (row.ourSide === "away" ? row.opponentLogo : null) ?? logos.get(row.homeTeam) ?? null,
+      awayLogo: (row.ourSide === "home" ? row.opponentLogo : null) ?? logos.get(row.awayTeam) ?? null,
       gameFixture: {
         id: row.id,
         day: String(day).padStart(2, "0"),
@@ -307,17 +334,31 @@ async function getAdminGameEvents(after: Date, before: Date): Promise<CalendarEv
         weekday: "",
         time: row.startTime,
         endTime: row.endTime,
-        homeScore: row.homeScore,
-        awayScore: row.awayScore,
+        ...fixtureResult(row),
+        ourSide: row.ourSide,
         leagueSourceId: row.leagueSourceId,
         fixturesUrl: row.fixturesUrl,
         league: row.leagueLabel ?? row.league ?? "Draudzības spēle",
-        home: row.homeTeam === "" ? { name: row.homeTeam } : { name: row.homeTeam, logo: logos.get(row.homeTeam) ?? undefined },
-        away: row.awayTeam === "" ? { name: row.awayTeam } : { name: row.awayTeam, logo: logos.get(row.awayTeam) ?? undefined },
+        home:
+          row.homeTeam === ""
+            ? { name: row.homeTeam }
+            : {
+                name: row.homeTeam,
+                logo:
+                  (row.ourSide === "away" ? row.opponentLogo : null) ?? logos.get(row.homeTeam) ?? undefined,
+              },
+        away:
+          row.awayTeam === ""
+            ? { name: row.awayTeam }
+            : {
+                name: row.awayTeam,
+                logo:
+                  (row.ourSide === "home" ? row.opponentLogo : null) ?? logos.get(row.awayTeam) ?? undefined,
+              },
         venue: row.location,
         teamName: row.teamName,
         rawDate: row.date,
-        isPast: row.date < todayKey,
+        isPast: row.status === "technical" || row.homeScore !== null || row.date < todayKey,
       },
       ...formatLabels(start, false),
     };
@@ -341,14 +382,18 @@ function weekBrowsingWindow() {
  *  week-browsing calendar widget. */
 export async function getScheduleForWeekBrowsing(): Promise<CalendarEvent[]> {
   const { after, before } = weekBrowsingWindow();
-  return getScheduleForRange(after, before);
+  return getScheduleForRange(after, before, true);
 }
 
-export async function getScheduleForRange(after: Date, before: Date): Promise<CalendarEvent[]> {
+export async function getScheduleForRange(
+  after: Date,
+  before: Date,
+  admin = false,
+): Promise<CalendarEvent[]> {
   const [trainingEvents, otherEvents, gameEvents] = await Promise.all([
-    getAdminTrainingEvents(after, before),
+    getAdminTrainingEvents(after, before, admin),
     getAdminEvents(after, before),
-    getAdminGameEvents(after, before),
+    getAdminGameEvents(after, before, admin),
   ]);
 
   return [...trainingEvents, ...otherEvents, ...gameEvents].sort(

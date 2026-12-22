@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { asc } from "drizzle-orm";
-import { db } from "@/db/client";
-import { teams as teamsTable } from "@/db/schema";
+import { publicTeamOptions } from "@/db/queries";
 
 import { JoinTeamCta } from "@/components/join-team-cta";
 import { SiteFooter } from "@/components/site-footer";
@@ -18,7 +16,7 @@ export const metadata: Metadata = {
 export default async function TreninjiPage() {
   const [trainings, teams] = await Promise.all([
     getAllTrainingsFromDb(),
-    db.select({ id: teamsTable.id, name: teamsTable.name }).from(teamsTable).orderBy(asc(teamsTable.sort), asc(teamsTable.name)),
+    publicTeamOptions(),
   ]);
 
   return (

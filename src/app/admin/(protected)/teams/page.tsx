@@ -4,13 +4,15 @@ import { AdminLink } from "@/components/admin/admin-link";
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { db } from "@/db/client";
-import { teams } from "@/db/schema";
+import { teams } from "@/db/queries";
 
+import {entryTeams} from "@olaine/database/schema";
 import { deleteTeam } from "./actions";
 
 export default async function AdminTeamsPage() {
   const rows = await db.select().from(teams).orderBy(teams.sort, teams.name);
 
+  const linked=new Set((await db.select({id:entryTeams.teamId}).from(entryTeams)).map(row=>row.id));
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -35,10 +37,11 @@ export default async function AdminTeamsPage() {
         <tbody>
           {rows.map((team) => (
             <tr data-admin-search-item={team.name} key={team.id} className="border-b border-black/10 last:border-0">
-              <td className="p-4 font-semibold text-black">{team.name}{team.isMain && <span className="ml-3 inline-block bg-black px-2 py-1 text-[10px] font-semibold text-white uppercase">Galvenā komanda</span>}</td>
+              <td className="p-4 font-semibold text-black">{team.name}<span className="ml-3 text-xs font-normal text-black/60">{team.sportName}</span>{team.isMain && <span className="ml-3 inline-block bg-black px-2 py-1 text-[10px] font-semibold text-white uppercase">Galvenā komanda</span>}</td>
               <td className="p-4 tabular-nums text-black/55">{team.sort}</td>
               <td className="p-4 text-right">
                 <div className="flex items-center justify-end gap-4">
+                  <AdminLink className="font-semibold text-club-navy underline underline-offset-4" href={`/admin/teams/${team.id}/roster`}>Sastāvs</AdminLink>
                   <AdminLink
                     href={`/admin/teams/${team.id}`}
                     aria-label={`Rediģēt komandu "${team.name}"`}
@@ -47,10 +50,10 @@ export default async function AdminTeamsPage() {
                   >
                     <Pencil className="h-4 w-4" />
                   </AdminLink>
-                  <DeleteButton
+                  {!linked.has(team.id)&&<DeleteButton
                     action={deleteTeam.bind(null, team.id)}
-                    confirmMessage={`Dzēst komandu "${team.name}"? Tiks dzēsti arī tās spēlētāji, treniņi, notikumi un spēles.`}
-                  />
+                    confirmMessage={`Dzēst komandu "${team.name}"? Tiks dzēsta sastāvu vēsture un saites ar pasākumiem.`}
+                  />}
                 </div>
               </td>
             </tr>

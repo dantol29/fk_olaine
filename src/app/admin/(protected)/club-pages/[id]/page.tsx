@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { clubPages } from "@/db/schema";
+import { clubPages } from "@/db/queries";
 import { ClubPageForm } from "./club-page-form";
 
 export default async function AdminClubPageEditor({ params }: { params: Promise<{ id: string }> }) {

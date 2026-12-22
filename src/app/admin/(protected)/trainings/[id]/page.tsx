@@ -1,17 +1,16 @@
+import { listTrainings } from "@/db/queries";
 import { notFound } from "next/navigation";
 
 import { WeekCalendar } from "@/components/week-calendar";
 import { db } from "@/db/client";
-import { coaches, teams, trainingLocations } from "@/db/schema";
+import { coaches, teams } from "@/db/queries";
+import { eq } from "drizzle-orm";
+import { events as sessions, venues as trainingLocations } from "@olaine/database/schema";
 import { getScheduleForWeekBrowsing, type CalendarEvent } from "@/lib/calendar";
 
 import { TrainingForm } from "./training-form";
 
-export default async function AdminTrainingFormPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function AdminTrainingFormPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [teamOptions, coachOptions, locations] = await Promise.all([
     db.select().from(teams).orderBy(teams.sort, teams.name),
@@ -22,14 +21,17 @@ export default async function AdminTrainingFormPage({
   let training = null;
   if (id !== "new") {
     const trainingId = Number(id);
-    training = await db.query.trainings.findFirst({
-      where: (trainings, { eq }) => eq(trainings.id, trainingId),
-      with: { trainingTeams: true, trainingCoaches: true },
-    });
+    [training] = await listTrainings(eq(sessions.id, trainingId));
     if (!training) notFound();
   }
 
-  const locationOptions = [...new Set(["Olaines pilsētas stadions", ...locations.map((item) => item.name), ...(training ? [training.location] : [])])];
+  const locationOptions = [
+    ...new Set([
+      "Olaines pilsētas stadions",
+      ...locations.map((item) => item.name),
+      ...(training ? [training.location] : []),
+    ]),
+  ];
 
   let events: CalendarEvent[] = [];
   try {
@@ -49,7 +51,12 @@ export default async function AdminTrainingFormPage({
           locationOptions={locationOptions}
         />
       ) : (
-        <TrainingForm mode="create" teamOptions={teamOptions} coachOptions={coachOptions} locationOptions={locationOptions} />
+        <TrainingForm
+          mode="create"
+          teamOptions={teamOptions}
+          coachOptions={coachOptions}
+          locationOptions={locationOptions}
+        />
       )}
 
       <div className="mt-10">

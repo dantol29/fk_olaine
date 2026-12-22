@@ -1,12 +1,14 @@
 "use server";
 
+import {savePartner} from "@/db/content";
+import {partners as records} from "@olaine/database/schema";
 import { eq } from "drizzle-orm";
 import { disableTypes, imageSize } from "image-size";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { partners } from "@/db/schema";
+import { partners } from "@/db/queries";
 import { requireAdminSession } from "@/lib/auth";
 import { EXTENSION_BY_MIME_TYPE, deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
 
@@ -38,7 +40,7 @@ disableTypes([
 ]);
 
 // Every page that renders the marquee or the footer, both of which show
-// the partners list — see src/components/partners-bar.tsx / site-footer.tsx.
+// the partners list — see src/components/site-footer.tsx.
 const PARTNER_VISIBLE_PATHS = ["/", "/jaunumi", "/komandas"] as const;
 
 function revalidatePartnerPaths() {
@@ -106,13 +108,7 @@ export async function createPartner(
     return { error: (error as Error).message };
   }
 
-  await db.insert(partners).values({
-    ...parsed,
-    logoUrl,
-    logoWidth,
-    logoHeight,
-    createdAt: Date.now(),
-  });
+  await savePartner({...parsed,logoUrl,logoWidth,logoHeight});
 
   revalidatePartnerPaths();
   redirect("/admin/partners");
@@ -147,10 +143,7 @@ export async function updatePartner(
     await deleteUploadedPhoto(existing.logoUrl);
   }
 
-  await db
-    .update(partners)
-    .set({ ...parsed, logoUrl, logoWidth, logoHeight })
-    .where(eq(partners.id, id));
+  await savePartner({...parsed,logoUrl,logoWidth,logoHeight},id);
 
   revalidatePartnerPaths();
   redirect("/admin/partners");
@@ -164,6 +157,6 @@ export async function deletePartner(id: number) {
     await deleteUploadedPhoto(existing.logoUrl);
   }
 
-  await db.delete(partners).where(eq(partners.id, id));
+  await db.delete(records).where(eq(records.id, id));
   revalidatePartnerPaths();
 }

@@ -1,29 +1,27 @@
+import { roster } from "@/db/queries";
 import { Pencil, UserRound } from "lucide-react";
 import Image from "next/image";
 import { AdminLink } from "@/components/admin/admin-link";
 
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { db } from "@/db/client";
 
 import { deletePlayer } from "./actions";
 
 export default async function AdminPlayersPage() {
-  const teamRows = await db.query.teams.findMany({
-    with: { playerTeams: { with: { player: true } } },
-    orderBy: (teams, { asc }) => [asc(teams.sort), asc(teams.name)],
-  });
+  const {teams:teamRows,players}=await roster(true);
 
   const teamsWithPlayers = teamRows.map((team) => ({
     id: team.id,
-    name: team.name,
+    name: team.name+" · "+team.sportName,
     players: team.playerTeams
-      .map((pt) => pt.player)
+      .map(pt=>({...pt.player,number:pt.number??pt.player.number,photoUrl:pt.photoUrl??pt.player.photoUrl}))
       .filter((player) => player !== null)
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name, "lv")),
   }));
 
+  teamsWithPlayers.push({id:0,name:"Bez komandas šajā sezonā",players:players.filter(p=>!p.playerTeams.length)});
   const totalPlayers = teamsWithPlayers.reduce((sum, team) => sum + team.players.length, 0);
 
   return (
@@ -80,9 +78,9 @@ export default async function AdminPlayersPage() {
                     </div>
                     <div className="p-3">
                       <p className="truncate text-sm font-semibold text-black">
-                        {player.name}
+                        {player.name}{!player.isVisible&&<span className="ml-1 text-xs text-club-red">Slēpts</span>}
                       </p>
-                      <p className="text-xs text-black/45">{player.birthdate}</p>
+                      <p className="text-xs text-black/55">{player.birthdate} · #{player.id}</p>
                       <div className="mt-3 flex items-center justify-end gap-2 border-t border-black/10 pt-2">
                         <AdminLink
                           href={`/admin/players/${player.id}`}

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import {resultLabel} from "@/lib/match-result";
 import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
@@ -88,12 +90,12 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
               </div>
               <div className={cn("text-center", completed && "self-start pt-5 sm:self-center sm:pt-0")}>
                 {!completed && <span className="text-sm font-semibold text-white/60 sm:text-base">VS</span>}
-                {completed ? (
+                {completed && !next.isScoreless ? (
                   <div aria-label={`Rezultāts: ${next.homeScore ?? "nav pieejams"} pret ${next.awayScore ?? "nav pieejams"}`} className="grid grid-cols-[2ch_auto_2ch] items-center gap-1 text-2xl leading-none font-semibold tabular-nums sm:gap-5 sm:text-6xl lg:gap-8 lg:text-7xl">
                     <span>{next.homeScore ?? "—"}</span><span aria-hidden="true" className="text-sm font-normal sm:text-xl">:</span><span>{next.awayScore ?? "—"}</span>
                   </div>
                 ) : null}
-                {completed && !hasScore(next) && <p className="mt-2 text-xs text-white/70">Rezultāts nav pieejams</p>}
+                {completed && !next.isScoreless && !hasScore(next) && <p className="mt-2 text-xs text-white/70">Rezultāts nav pieejams</p>}
               </div>
               <div className={cn("flex min-w-0 flex-col items-center gap-4", showFixtures && "lg:flex-row")}>
                 <TeamLogo team={next.away} className={cn("!size-16 !rounded-none !bg-transparent !ring-0", completed ? "sm:!size-28" : "sm:!size-24")} />
@@ -101,6 +103,7 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
               </div>
             </div>
             {!completed && <div className={showFixtures ? "mt-8 sm:mt-12" : "mt-6"}><Countdown game={next} /></div>}
+            <div className="mt-4 text-center">{resultLabel(next)&&<p className="text-sm font-semibold">{resultLabel(next)}</p>}<Link className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline underline-offset-4" href={`/speles/${next.id}`}>Spēles protokols →</Link></div>
             {children && <div className="flex justify-center">{children}</div>}
           </div>
         </section>
@@ -122,9 +125,10 @@ export function UpcomingMatches({ games, leagues, completed = false, showFixture
 }
 
 export function MatchListCard({ game, league, completed = false, compact = false, drawer = false, showInfo = true }: { game: GameListItem; league?: LeagueStandings; completed?: boolean; compact?: boolean; drawer?: boolean; showInfo?: boolean }) {
-              const home = isOlaine(game.home.name);
+              const home = game.ourSide ? game.ourSide === "home" : isOlaine(game.home.name);
               const opponent = home ? game.away : game.home;
               return <article className="match-hover border border-black/10 bg-white">
+              {resultLabel(game)&&<p className="border-b border-black/10 px-4 py-2 text-sm font-semibold">{resultLabel(game)}</p>}
                 {!compact && <div className={cn("p-4", !drawer && "sm:hidden")}>
                   <div className="mb-4 flex items-center justify-between gap-3 text-xs"><p><span className={cn("font-semibold", drawer && "text-xl leading-none tabular-nums sm:text-2xl")}>{game.time}</span><span className="ml-2 text-black/45">{Number(game.day)}. {game.month.toLowerCase()}</span></p><span className="font-semibold">{home ? "Mājās" : "Izbraukumā"}</span></div>
                   <div className="grid grid-cols-[48px_minmax(0,1fr)] items-center gap-5">
@@ -134,7 +138,7 @@ export function MatchListCard({ game, league, completed = false, compact = false
                     </div>
                   </div>
                   {drawer && <CalendarEventTeams team={game.teamName} location={game.venue} className="mt-4" />}
-                  {showInfo && game.fixturesUrl && <div className="mt-5 border-t border-black/15 pt-3"><a href={game.fixturesUrl} className={cn("flex min-h-10 items-center justify-center gap-2 border-2 border-black px-3 text-xs font-semibold uppercase", completed && "bg-black text-white")}><Info className="size-4" aria-hidden="true" />Spēles informācija</a></div>}
+                  {(showInfo || drawer) && <div className="mt-5 border-t border-black/15 pt-3"><a href={`/speles/${game.id}`} className={cn("flex min-h-10 items-center justify-center gap-2 border-2 border-black px-3 text-xs font-semibold uppercase", completed && "bg-black text-white")}><Info className="size-4" aria-hidden="true" />Spēles protokols</a></div>}
                 </div>}
                 <div className={cn("items-center", drawer ? "hidden" : compact ? "grid grid-cols-[24px_64px_minmax(0,1fr)] gap-3 p-4" : "hidden sm:grid sm:grid-cols-[36px_56px_100px_1fr] sm:gap-6 sm:p-7 lg:gap-8", !compact && !drawer && (showInfo ? "lg:grid-cols-[48px_72px_140px_1fr_220px]" : "lg:grid-cols-[48px_72px_140px_1fr]"))}>
                   <span title={home ? "Mājas spēle" : "Izbraukuma spēle"} className="text-lg font-semibold">{home ? "M" : "I"}</span>
@@ -145,19 +149,14 @@ export function MatchListCard({ game, league, completed = false, compact = false
                     {completed ? <div className="min-w-0">
                       <p className={cn("grid grid-cols-[3ch_minmax(0,1fr)] items-start gap-3 uppercase", compact ? "text-xs" : "text-lg sm:text-xl")}><span className="border-r border-black/20 pr-3 text-center font-semibold tabular-nums">{game.homeScore ?? "—"}</span><span>{game.home.name}</span></p>
                       <p className={cn("mt-1 grid grid-cols-[3ch_minmax(0,1fr)] items-start gap-3 uppercase", compact ? "text-xs" : "text-lg sm:text-xl")}><span className="border-r border-black/20 pr-3 text-center font-semibold tabular-nums">{game.awayScore ?? "—"}</span><span>{game.away.name}</span></p>
-                      {(game.homeScore == null || game.awayScore == null) && <p className="mt-2 text-xs text-black/45">Rezultāts nav pieejams</p>}
+                      {!game.isScoreless && (game.homeScore == null || game.awayScore == null) && <p className="mt-2 text-xs text-black/45">Rezultāts nav pieejams</p>}
                     </div> : <div className="min-w-0"><h3 className={cn("font-semibold uppercase", compact ? "text-sm" : "text-lg sm:text-xl")}>{opponent.name}</h3><p className={cn("mt-1 text-black/45", compact ? "text-xs" : "text-sm")}>{game.venue}</p></div>}
                   </div>
                   {!compact && showInfo && <div className="col-span-2 sm:col-span-4 lg:col-span-1 lg:border-l lg:border-black/15 lg:pl-6">
-                    {game.fixturesUrl ? (
-                      <a href={game.fixturesUrl} className={cn("flex min-h-11 items-center justify-center gap-2 border-2 border-black px-3 text-xs font-semibold uppercase", completed ? "bg-black text-white hover:bg-black/80" : "hover:bg-black hover:text-white")}>
-                        <Info className="size-4" aria-hidden="true" />Spēles informācija
+                      <a href={`/speles/${game.id}`} className={cn("flex min-h-11 items-center justify-center gap-2 border-2 border-black px-3 text-xs font-semibold uppercase", completed ? "bg-black text-white hover:bg-black/80" : "hover:bg-black hover:text-white")}>
+                        <Info className="size-4" aria-hidden="true" />Spēles protokols
                       </a>
-                    ) : (
-                      <span title="LFF spēļu saite nav pievienota" className="flex min-h-11 items-center justify-center gap-2 border-2 border-black/20 px-3 text-xs font-semibold text-black/40 uppercase">
-                        <Info className="size-4" aria-hidden="true" />Spēles informācija
-                      </span>
-                    )}
+
                   </div>}
                 </div>
               </article>;

@@ -1,7 +1,8 @@
+import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { coaches, teams } from "@/db/schema";
+import { articles, coaches, teams } from "@/db/queries";
 
 import { ArticleForm } from "./article-form";
 
@@ -24,9 +25,7 @@ export default async function AdminArticleFormPage({
   }
 
   const articleId = Number(id);
-  const article = await db.query.articles.findFirst({
-    where: (articles, { eq }) => eq(articles.id, articleId),
-  });
+  const [article] = await db.select().from(articles).where(eq(articles.id,articleId));
   if (!article) notFound();
 
   return (

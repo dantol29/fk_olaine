@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { teams } from "@/db/schema";
+import { roster, teams } from "@/db/queries";
 
 import { CoachForm } from "./coach-form";
 
@@ -14,15 +14,12 @@ export default async function AdminCoachFormPage({
   const teamOptions = await db.select().from(teams).orderBy(teams.sort, teams.name);
 
   if (id === "new") {
-    return <CoachForm mode="create" teamOptions={teamOptions} />;
+    return <CoachForm mode="create" teamOptions={teamOptions.map(t=>({...t,name:t.name+" · "+t.sportName}))} />;
   }
 
   const coachId = Number(id);
-  const coach = await db.query.coaches.findFirst({
-    where: (coaches, { eq }) => eq(coaches.id, coachId),
-    with: { coachTeams: true },
-  });
+  const coach = await roster(true).then(club=>club.coaches.find(row=>row.id===coachId));
   if (!coach) notFound();
 
-  return <CoachForm mode="edit" coach={coach} teamOptions={teamOptions} />;
+  return <CoachForm mode="edit" coach={coach} teamOptions={teamOptions.map(t=>({...t,name:t.name+" · "+t.sportName}))} />;
 }

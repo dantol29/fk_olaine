@@ -1,11 +1,11 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import {photo} from "@/db/content";
+import { eq,max } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db/client";
-import { siteSettings } from "@/db/schema";
+import { homePhotos,photos } from "@olaine/database/schema";
 import { requireAdminSession } from "@/lib/auth";
-import { parseHomeSlides } from "@/lib/home-slides";
 import { getSiteSettings } from "@/lib/site-settings";
 import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
 
@@ -27,9 +27,8 @@ export async function addHomeSlide(_state: { error?: string; success?: boolean }
   try {
     await getSiteSettings(); // Ensure the singleton row exists before updating it.
     await db.transaction(async (tx) => {
-      const [row] = await tx.select({ images: siteSettings.sakumlapasAtteli }).from(siteSettings).where(eq(siteSettings.id, 1));
-      if (!row) throw new Error("Vietnes iestatījumi nav pieejami.");
-      await tx.update(siteSettings).set({ sakumlapasAtteli: [...parseHomeSlides(row.images), url].join("\n"), updatedAt: Date.now() }).where(eq(siteSettings.id, 1));
+      const [last]=await tx.select({position:max(homePhotos.position)}).from(homePhotos);
+      await tx.insert(homePhotos).values({photoId:await photo(tx,url),position:(last.position??-1)+1,createdAt:Date.now()});
     });
   } catch (error) {
     await deleteUploadedPhoto(url);
@@ -45,11 +44,10 @@ export async function removeHomeSlide(data: FormData) {
   const image = String(data.get("image") ?? "");
   if (!image || /[\r\n]/.test(image)) throw new Error("Nederīgs attēls.");
   const removed = await db.transaction(async (tx) => {
-    const [row] = await tx.select({ images: siteSettings.sakumlapasAtteli }).from(siteSettings).where(eq(siteSettings.id, 1));
-    const images = parseHomeSlides(row?.images);
-    if (!row || !images.includes(image)) return false;
-    await tx.update(siteSettings).set({ sakumlapasAtteli: images.filter((url) => url !== image).join("\n"), updatedAt: Date.now() }).where(eq(siteSettings.id, 1));
-    return true;
+    const [row]=await tx.select().from(photos).where(eq(photos.url,image));
+    if(!row)return false;
+    const deleted=await tx.delete(homePhotos).where(eq(homePhotos.photoId,row.id)).returning();
+    return deleted.length>0;
   });
   // Only remove files belonging to this gallery; other references remain untouched.
   if (removed && /^\/uploads\/home-slides\/[a-f0-9-]+\.(jpg|png|webp)$/.test(image)) await deleteUploadedPhoto(image);

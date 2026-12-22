@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { cronJobStatuses, leagueSources } from "@/db/schema";
+import { leagueSources } from "@/db/queries";
+import { syncRuns } from "@olaine/database/schema";
 import { syncLeagueSource, type ReviewNeededGame } from "@/lib/league-sync";
 import { syncPlayerPositionsForSource } from "@/lib/player-positions";
 import { sendNotificationEmail } from "@/lib/mailer";
@@ -21,7 +22,7 @@ const NO_STORE_HEADERS = {
 const SITE_URL = getSiteUrl();
 
 /** Sends the "N games need review" email when there's anything to report.
- *  Returns the failure reason to persist in cronJobStatuses.lastEmailError,
+ *  Returns the failure reason to persist in syncRuns.emailError,
  *  or null when either no email was needed or it sent successfully — so an
  *  SMTP problem is visible in the admin UI, not just server logs. */
 async function notifyReviewNeeded(
@@ -33,7 +34,7 @@ async function notifyReviewNeeded(
 
   const settings = await getSiteSettings();
   const lines = withChanges.flatMap((source) => [
-    `${source.label} (${SITE_URL}/admin/league-sources/${source.id}/import):`,
+    `${source.label} (${SITE_URL}/admin/sync):`,
     ...source.reviewNeeded.map((game) => {
       const changes: string[] = [];
       if (game.oldStartTime !== game.newStartTime) {
@@ -52,7 +53,7 @@ async function notifyReviewNeeded(
     subject: `FK Olaine: ${totalCount} spēlei(ēm) LFF dati atšķiras no datubāzes`,
     text: [
       `LFF sinhronizācija atrada ${totalCount} jau importētu spēli(es), kurām LFF tagad rāda citu laiku vai stadionu.`,
-      "Šīs izmaiņas NAV automātiski piemērotas — apskati un apstiprini katrā līgas avota \"Ielādēt spēles\" lapā.",
+      'Šīs izmaiņas NAV automātiski piemērotas — apskati un apstiprini katrā līgas avota "Ielādēt spēles" lapā.',
       "",
       ...lines,
     ].join("\n"),
@@ -75,30 +76,27 @@ async function runSync(request: NextRequest) {
   }
 
   const startedAt = Date.now();
-  await db.insert(cronJobStatuses).values({
-    job: "sync-fixtures",
-    status: "running",
-    startedAt,
-  }).onConflictDoUpdate({
-    target: cronJobStatuses.job,
-    set: {
-      status: "running",
-      startedAt,
-      finishedAt: null,
-      importedCount: 0,
-      needsReviewCount: 0,
-      message: null,
-      lastEmailError: null,
-    },
-  });
+  const [run] = await db
+    .insert(syncRuns)
+    .values({ status: "running", startedAt, createdAt: startedAt })
+    .returning();
 
   try {
-    const sources = await db.select().from(leagueSources);
+    const sources = await db
+      .select()
+      .from(leagueSources)
+      .where(
+        and(
+          eq(leagueSources.isScheduled, true),
+          eq(leagueSources.isEnabled, true),
+          eq(leagueSources.activeSeason, 1),
+        ),
+      );
     const results = await Promise.all(
       sources.map(async (source) => {
         let fixtures;
         try {
-          fixtures = await syncLeagueSource(source);
+          fixtures = await syncLeagueSource(source, run.id);
         } catch (error) {
           return {
             id: source.id,
@@ -114,14 +112,20 @@ async function runSync(request: NextRequest) {
         try {
           positionSync = await syncPlayerPositionsForSource(source);
         } catch (error) {
-          positionSync = { updated: 0, error: error instanceof Error ? error.message : "Position sync failed" };
+          positionSync = {
+            updated: 0,
+            error: error instanceof Error ? error.message : "Position sync failed",
+          };
         }
         return {
           id: source.id,
           label: source.label,
           ...fixtures,
           positionSync,
-          error: [fixtures.error, "error" in positionSync ? positionSync.error : null].filter(Boolean).join("; ") || undefined,
+          error:
+            [fixtures.error, "error" in positionSync ? positionSync.error : null]
+              .filter(Boolean)
+              .join("; ") || undefined,
         };
       }),
     );
@@ -144,15 +148,19 @@ async function runSync(request: NextRequest) {
 
     const lastEmailError = await notifyReviewNeeded(results);
 
-    await db.update(cronJobStatuses).set({
-      status,
-      finishedAt,
-      lastSuccessAt: status === "success" ? finishedAt : undefined,
-      importedCount,
-      needsReviewCount,
-      message,
-      lastEmailError,
-    }).where(eq(cronJobStatuses.job, "sync-fixtures"));
+    await db
+      .update(syncRuns)
+      .set({
+        status,
+        finishedAt,
+
+        addedCount: importedCount,
+        autoChangedCount: updatedScores,
+        proposalsCount: needsReviewCount,
+        errorText: message,
+        emailError: lastEmailError,
+      })
+      .where(eq(syncRuns.id, run.id));
 
     return NextResponse.json(
       {
@@ -169,11 +177,14 @@ async function runSync(request: NextRequest) {
     );
   } catch (error) {
     const message = errorMessage(error);
-    await db.update(cronJobStatuses).set({
-      status: "error",
-      finishedAt: Date.now(),
-      message,
-    }).where(eq(cronJobStatuses.job, "sync-fixtures"));
+    await db
+      .update(syncRuns)
+      .set({
+        status: "error",
+        finishedAt: Date.now(),
+        errorText: message,
+      })
+      .where(eq(syncRuns.id, run.id));
     return NextResponse.json(
       { status: "error", recordedAt: new Date().toISOString(), error: message },
       { status: 500, headers: NO_STORE_HEADERS },

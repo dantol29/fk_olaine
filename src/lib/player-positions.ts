@@ -1,8 +1,9 @@
+import {players} from "@olaine/database/schema";
 import * as cheerio from "cheerio";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { playerTeams, players } from "@/db/schema";
+import { playerTeams } from "@/db/queries";
 import { absoluteLffUrl, fetchLffHtml, normalizeLffText } from "@/lib/lff-fetch";
 
 export type PlayerPosition = "goalkeeper" | "defender" | "midfielder" | "forward";

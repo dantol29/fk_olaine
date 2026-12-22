@@ -1,6 +1,6 @@
+import { roster } from "@/db/queries";
 import "server-only";
 
-import { db } from "@/db/client";
 
 export type UpcomingBirthday = {
   id: number;
@@ -57,9 +57,7 @@ function nextBirthday(birthdate: string, today: Date) {
 /** Every player with a parseable birthdate, soonest-first. Shared by the
  *  homepage timeline and the simple upcoming-birthdays list. */
 async function getSortedUpcomingBirthdays(): Promise<UpcomingBirthday[]> {
-  const rows = await db.query.players.findMany({
-    with: { playerTeams: { with: { team: true } } },
-  });
+  const rows = (await roster()).players;
 
   const today = new Date();
   return rows

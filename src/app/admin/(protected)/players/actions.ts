@@ -1,58 +1,64 @@
 "use server";
 
+import { savePlayer, removePlayer } from "@/db/people";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { playerTeams, players } from "@/db/schema";
+import { players } from "@/db/queries";
 import { requireAdminSession } from "@/lib/auth";
 import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
 import { isNationality } from "@/lib/nationality";
 
 function parsePlayerInput(formData: FormData) {
-  const nationality = String(formData.get("nationality") ?? "LV").trim().toUpperCase() || "LV";
+  const nationality =
+    String(formData.get("nationality") ?? "LV")
+      .trim()
+      .toUpperCase() || "LV";
   if (!isNationality(nationality)) return { error: "Nederīga pilsonība." } as const;
   const name = String(formData.get("name") ?? "").trim();
   const position = String(formData.get("position") ?? "").trim() || "defender";
-  if (position && !["goalkeeper", "defender", "midfielder", "forward"].includes(position)) return { error: "Nederīga spēlētāja pozīcija." } as const;
+  if (position && !["goalkeeper", "defender", "midfielder", "forward"].includes(position))
+    return { error: "Nederīga spēlētāja pozīcija." } as const;
   const birthdate = String(formData.get("birthdate") ?? "").trim();
-  const teamIds = formData.getAll("teamIds").map(Number).filter((n) => Number.isFinite(n));
+  const teamIds = formData
+    .getAll("teamIds")
+    .map(Number)
+    .filter((n) => Number.isFinite(n));
   const numberRaw = String(formData.get("number") ?? "").trim();
   const number = numberRaw === "" ? null : Number(numberRaw);
 
   if (!name) return { error: "Vārds, uzvārds ir obligāts." } as const;
   if (!birthdate) return { error: "Dzimšanas datums ir obligāts." } as const;
-  if (teamIds.length === 0) return { error: "Jāizvēlas vismaz viena komanda." } as const;
+  const status = formData.get("status");
+  if (status !== "active" && status !== "former" && status !== "external")
+    return { error: "Nederīgs spēlētāja statuss." } as const;
+  const adminNote =
+    String(formData.get("adminNote") ?? "")
+      .trim()
+      .slice(0, 1000) || null;
+  if (teamIds.length === 0 && status === "active")
+    return { error: "Jāizvēlas vismaz viena komanda." } as const;
   if (number !== null && (!Number.isFinite(number) || number < 0)) {
     return { error: "Numuram jābūt pozitīvam skaitlim." } as const;
   }
 
-  // Goals are tracked per team (a player can score a different tally in
-  // each league they play in) — one "goals-<teamId>" field per checked team.
-  const teamGoals = new Map<number, number>();
-  for (const teamId of teamIds) {
-    const raw = Number(formData.get(`goals-${teamId}`));
-    teamGoals.set(teamId, Number.isFinite(raw) && raw >= 0 ? Math.trunc(raw) : 0);
-  }
-
-  return { name, birthdate, teamGoals, number, position, nationality } as const;
+  return {
+    name,
+    birthdate,
+    teamIds,
+    number,
+    position,
+    nationality,
+    status,
+    adminNote,
+    isVisible: formData.has("isVisible"),
+  } as const;
 }
 
-async function syncPlayerTeams(playerId: number, teamGoals: Map<number, number>) {
-  await db.delete(playerTeams).where(eq(playerTeams.playerId, playerId));
-  if (teamGoals.size > 0) {
-    await db.insert(playerTeams).values(
-      [...teamGoals.entries()].map(([teamId, goals]) => ({ playerId, teamId, goals })),
-    );
-  }
-}
-
-export async function createPlayer(
-  _prevState: { error?: string } | undefined,
-  formData: FormData,
-) {
-  await requireAdminSession();
+export async function createPlayer(_prevState: { error?: string } | undefined, formData: FormData) {
+  const actor = await requireAdminSession();
 
   const parsed = parsePlayerInput(formData);
   if ("error" in parsed) return parsed;
@@ -67,13 +73,10 @@ export async function createPlayer(
     }
   }
 
-  const { teamGoals, ...playerFields } = parsed;
-  const [inserted] = await db
-    .insert(players)
-    .values({ ...playerFields, photoUrl, createdAt: Date.now() })
-    .returning({ id: players.id });
-  await syncPlayerTeams(inserted.id, teamGoals);
+  const { teamIds, ...playerFields } = parsed;
+  await savePlayer({ ...playerFields, photoUrl }, teamIds, undefined, actor.id);
 
+  revalidatePath("/", "layout");
   revalidatePath("/admin/players");
   revalidatePath("/komandas");
   revalidatePath("/");
@@ -85,7 +88,7 @@ export async function updatePlayer(
   _prevState: { error?: string } | undefined,
   formData: FormData,
 ) {
-  await requireAdminSession();
+  const actor = await requireAdminSession();
 
   const parsed = parsePlayerInput(formData);
   if ("error" in parsed) return parsed;
@@ -93,7 +96,7 @@ export async function updatePlayer(
   const photo = formData.get("photo");
   const removePhoto = formData.get("removePhoto") === "on";
 
-  const { teamGoals, ...playerFields } = parsed;
+  const { teamIds, ...playerFields } = parsed;
   const updates: typeof playerFields & { photoUrl?: string | null } = { ...playerFields };
 
   if (photo instanceof File && photo.size > 0) {
@@ -118,9 +121,9 @@ export async function updatePlayer(
     updates.photoUrl = null;
   }
 
-  await db.update(players).set(updates).where(eq(players.id, id));
-  await syncPlayerTeams(id, teamGoals);
+  await savePlayer(updates, teamIds, id, actor.id);
 
+  revalidatePath("/", "layout");
   revalidatePath("/admin/players");
   revalidatePath("/komandas");
   revalidatePath("/");
@@ -128,15 +131,12 @@ export async function updatePlayer(
 }
 
 export async function deletePlayer(id: number) {
-  await requireAdminSession();
+  const actor = await requireAdminSession();
 
-  const [existing] = await db
-    .select({ photoUrl: players.photoUrl })
-    .from(players)
-    .where(eq(players.id, id));
+  const [existing] = await db.select({ photoUrl: players.photoUrl }).from(players).where(eq(players.id, id));
+  await removePlayer(id, actor.id);
   await deleteUploadedPhoto(existing?.photoUrl ?? null);
-
-  await db.delete(players).where(eq(players.id, id));
+  revalidatePath("/", "layout");
   revalidatePath("/admin/players");
   revalidatePath("/komandas");
   revalidatePath("/");

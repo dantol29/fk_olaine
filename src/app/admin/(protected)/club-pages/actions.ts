@@ -1,11 +1,13 @@
 "use server";
 
+import {savePage} from "@/db/content";
+import {clubPages as records} from "@olaine/database/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db } from "@/db/client";
-import { clubPages } from "@/db/schema";
+import { clubPages } from "@/db/queries";
 import { requireAdminSession } from "@/lib/auth";
 import { richTextHasContent, sanitizeRichText } from "@/lib/rich-text";
 import { deleteUploadedPhoto, saveUploadedPhoto } from "@/lib/uploads";
@@ -119,10 +121,9 @@ export async function createClubPage(
 
   const now = Date.now();
   try {
-    await db.insert(clubPages).values({
+    await savePage({
       ...parsed,
       images: serializeClubPageMedia({ layout: media.layout, actions: media.actions, photos: imageUrls.map((src, index) => ({ src, ...media.newDetails[index] })) }),
-      createdAt: now,
       updatedAt: now,
     });
   } catch (error) {
@@ -157,11 +158,11 @@ export async function updateClubPage(
   }
   const photos = [...media.retained, ...newImages.map((src, index) => ({ src, ...media.newDetails[index] }))];
   try {
-    await db.update(clubPages).set({
+    await savePage({
       ...parsed,
       images: serializeClubPageMedia({ layout: media.layout, actions: media.actions, photos }),
       updatedAt: Date.now(),
-    }).where(eq(clubPages.id, id));
+    },id);
   } catch (error) {
     await Promise.all(newImages.map(deleteUploadedPhoto));
     throw error;
@@ -174,7 +175,7 @@ export async function updateClubPage(
 export async function deleteClubPage(id: number) {
   await requireAdminSession();
   const [existing] = await db.select().from(clubPages).where(eq(clubPages.id, id));
-  await db.delete(clubPages).where(eq(clubPages.id, id));
+  await db.delete(records).where(eq(records.id, id));
   if (existing?.images) await Promise.all(parseClubPageMedia(existing.images).photos.map(photo => deleteUploadedPhoto(photo.src)));
   revalidateClubPages(existing ? [existing.slug] : []);
 }

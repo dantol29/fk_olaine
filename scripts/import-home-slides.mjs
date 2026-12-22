@@ -23,13 +23,17 @@ const client = createClient({ url: process.env.TURSO_DATABASE_URL ?? "file:./loc
 try {
   const transaction = await client.transaction("write");
   try {
-    const result = await transaction.execute("SELECT sakumlapas_atteli FROM site_settings WHERE id = 1");
-    if (!result.rows.length) throw new Error("Site settings row 1 is missing; open the site first to initialize it.");
-    const existing = String(result.rows[0].sakumlapas_atteli ?? "").split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
-    const merged = [...new Set([...existing, ...images])];
-    await transaction.execute({ sql: "UPDATE site_settings SET sakumlapas_atteli = ?, updated_at = ? WHERE id = 1", args: [merged.join("\n"), Date.now()] });
+    const result=await transaction.execute("SELECT p.url FROM home_photos h JOIN photos p ON p.id=h.photo_id");
+    const existing=new Set(result.rows.map(row=>row.url));
+    let added=0;
+    for(const url of images){
+      if(existing.has(url)) continue;
+      await transaction.execute({sql:"INSERT INTO photos(url,created_at) VALUES(?,?) ON CONFLICT(url) DO NOTHING",args:[url,Date.now()]});
+      await transaction.execute({sql:"INSERT INTO home_photos(photo_id,position,created_at) SELECT id,(SELECT coalesce(max(position),-1)+1 FROM home_photos),? FROM photos WHERE url=?",args:[Date.now(),url]});
+      added++;
+    }
     await transaction.commit();
-    console.log(`Imported ${merged.length - existing.length} homepage images.`);
+    console.log(`Imported ${added} homepage images.`);
   } finally {
     transaction.close();
   }

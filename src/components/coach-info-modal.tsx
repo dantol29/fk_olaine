@@ -8,12 +8,9 @@ type Coach = {
   name: string;
   position: string;
   photoUrl: string | null;
-  license: string;
-  authority: "UEFA" | "LFF";
   teamNames: string[];
 };
 
-const AUTHORITY_LOGO = { UEFA: "/uefa-logo.webp", LFF: "/partners/lff.png" };
 
 export function CoachInfoModal({ coach, onClose }: { coach: Coach | null; onClose: () => void }) {
   return (
@@ -25,7 +22,7 @@ export function CoachInfoModal({ coach, onClose }: { coach: Coach | null; onClos
             <Dialog.Title className="text-xl font-semibold sm:text-2xl">{coach?.name}</Dialog.Title>
             <Dialog.Close aria-label="Aizvērt" className="-mr-2 flex size-11 shrink-0 items-center justify-center hover:text-white/70 focus-visible:outline-white"><X className="size-6" aria-hidden="true" /></Dialog.Close>
           </div>
-          <Dialog.Description className="sr-only">Trenera profils, amats, licence un komandas.</Dialog.Description>
+          <Dialog.Description className="sr-only">Trenera profils, amats un komandas.</Dialog.Description>
           {coach && (
             <div className="min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6">
               <div className="grid items-start gap-6 sm:grid-cols-[240px_minmax(0,1fr)]">
@@ -34,7 +31,6 @@ export function CoachInfoModal({ coach, onClose }: { coach: Coach | null; onClos
                 </div>
                 <dl className="grid gap-3 text-base [&>div]:bg-[#f5f5f5] [&>div]:px-4 [&>div]:py-3 [&_dt]:text-xs [&_dt]:uppercase [&_dt]:text-black/50 [&_dd]:mt-1">
                   <div><dt>Amats</dt><dd>{coach.position}</dd></div>
-                  <div><dt>Licence</dt><dd className="flex items-center gap-2"><Image src={AUTHORITY_LOGO[coach.authority]} alt={coach.authority} width={24} height={24} className="size-6 shrink-0 object-contain" />{coach.license}</dd></div>
                   <div><dt>Komandas</dt><dd>{coach.teamNames.length ? coach.teamNames.join(", ") : "—"}</dd></div>
                 </dl>
               </div>

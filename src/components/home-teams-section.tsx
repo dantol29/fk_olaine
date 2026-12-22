@@ -1,20 +1,14 @@
+import { roster } from "@/db/queries";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
-import { db } from "@/db/client";
 import { getAllGamesFromDb } from "@/lib/games-server";
 import { getAllTrainingsFromDb } from "@/lib/trainings-server";
 import { HomeTeamsShowcase } from "@/components/home-teams-showcase";
 
 export async function getTeamsRoster() {
   const [rows, games, trainings] = await Promise.all([
-    db.query.teams.findMany({
-      with: {
-        playerTeams: { with: { player: true } },
-        coachTeams: { with: { coach: true } },
-      },
-      orderBy: (teams, { asc }) => [asc(teams.sort), asc(teams.name)],
-    }),
+    roster().then(club=>club.teams),
     getAllGamesFromDb(),
     getAllTrainingsFromDb(),
   ]);
@@ -47,7 +41,12 @@ export async function getTeamsRoster() {
     name: team.name,
     isMain: team.isMain,
     players: team.playerTeams
-      .map((pt) => pt.player)
+      .map((pt) => pt.player && ({
+        ...pt.player,
+        number: pt.number ?? pt.player.number,
+        position: pt.position ?? pt.player.position,
+        photoUrl: pt.photoUrl ?? pt.player.photoUrl,
+      }))
       .filter((player) => player !== null)
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name, "lv"))
@@ -70,13 +69,11 @@ export async function getTeamsRoster() {
         id: coach.id,
         name: coach.name,
         position: coach.position,
-        license: coach.license,
-        authority: coach.authority,
         photoUrl: coach.photoUrl,
         teamNames: teamNamesByCoachId.get(coach.id) ?? [],
       })),
-    games: games.filter((game) => game.teamName === team.name),
-    trainings: trainings.filter((training) => training.teamNames.includes(team.name)),
+    games: games.filter((game) => game.teamId === team.id && game.currentSeason),
+    trainings: trainings.filter((training) => training.teamIds.includes(team.id)),
   }));
 }
 

@@ -4,6 +4,8 @@ import type { AnyNode } from "domhandler";
 import { absoluteLffUrl, fetchLffHtml, normalizeLffText } from "@/lib/lff-fetch";
 
 export type ScrapedFixture = {
+  externalId?: string | null;
+  protocolUrl?: string | null;
   date: string;
   time: string | null;
   home: string;
@@ -17,20 +19,44 @@ export type ScrapedFixture = {
 };
 
 const MONTHS: Record<string, number> = {
-  jan: 1, janvaris: 1, feb: 2, februaris: 2, mar: 3, marts: 3,
-  apr: 4, aprilis: 4, mai: 5, maijs: 5, jun: 6, junijs: 6,
-  jul: 7, julijs: 7, aug: 8, augusts: 8, sep: 9, septembris: 9,
-  okt: 10, oktobris: 10, nov: 11, novembris: 11, dec: 12, decembris: 12,
+  jan: 1,
+  janvaris: 1,
+  feb: 2,
+  februaris: 2,
+  mar: 3,
+  marts: 3,
+  apr: 4,
+  aprilis: 4,
+  mai: 5,
+  maijs: 5,
+  jun: 6,
+  junijs: 6,
+  jul: 7,
+  julijs: 7,
+  aug: 8,
+  augusts: 8,
+  sep: 9,
+  septembris: 9,
+  okt: 10,
+  oktobris: 10,
+  nov: 11,
+  novembris: 11,
+  dec: 12,
+  decembris: 12,
 };
 
 function plain(value: string) {
-  return normalizeLffText(value).toLocaleLowerCase("lv").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return normalizeLffText(value)
+    .toLocaleLowerCase("lv")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 function validDate(year: number, month: number, day: number): string | null {
   if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return null;
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return null;
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
@@ -61,11 +87,26 @@ export function parseFixturesHtml(html: string, pageUrl: string): ScrapedFixture
   const $ = cheerio.load(html);
   const requestedTab = tabSelector(pageUrl);
   let scope = requestedTab && $(requestedTab).length ? $(requestedTab) : $.root();
-  const fallbackYear = Number($(".pageSelect option[selected], .pageSelect option:selected").first().text().match(/20\d{2}/)?.[0]) || Number($("h1, title").text().match(/20\d{2}/)?.[0]) || null;
+  const fallbackYear =
+    Number(
+      $(".pageSelect option[selected], .pageSelect option:selected")
+        .first()
+        .text()
+        .match(/20\d{2}/)?.[0],
+    ) ||
+    Number(
+      $("h1, title")
+        .text()
+        .match(/20\d{2}/)?.[0],
+    ) ||
+    null;
 
   let candidates: AnyNode[] = scope.find(".tr.match, [data-id].match, [data-match-id]").toArray();
   if (candidates.length === 0) {
-    candidates = scope.find('a[href*="/speles/"]').map((_, link) => $(link).closest(".tr, article, li, tr").get(0)).get();
+    candidates = scope
+      .find('a[href*="/speles/"]')
+      .map((_, link) => $(link).closest(".tr, article, li, tr").get(0))
+      .get();
   }
   // Some competitions number their fixtures tab differently. A configured
   // URL can point to standings while the same page still contains fixtures.
@@ -73,7 +114,10 @@ export function parseFixturesHtml(html: string, pageUrl: string): ScrapedFixture
     scope = $.root();
     candidates = scope.find(".tr.match, [data-id].match, [data-match-id]").toArray();
     if (candidates.length === 0) {
-      candidates = scope.find('a[href*="/speles/"]').map((_, link) => $(link).closest(".tr, article, li, tr").get(0)).get();
+      candidates = scope
+        .find('a[href*="/speles/"]')
+        .map((_, link) => $(link).closest(".tr, article, li, tr").get(0))
+        .get();
     }
   }
 
@@ -83,7 +127,11 @@ export function parseFixturesHtml(html: string, pageUrl: string): ScrapedFixture
     const row = $(element);
     let clubNodes: AnyNode[] = row.find(".club").toArray();
     if (clubNodes.length < 2) {
-      clubNodes = row.find('a[href*="/klubi/"]').slice(0, 2).map((_, link) => $(link).closest(".club, [class*=team], td").get(0) ?? link).get();
+      clubNodes = row
+        .find('a[href*="/klubi/"]')
+        .slice(0, 2)
+        .map((_, link) => $(link).closest(".club, [class*=team], td").get(0) ?? link)
+        .get();
     }
     if (clubNodes.length < 2) continue;
 
@@ -101,23 +149,54 @@ export function parseFixturesHtml(html: string, pageUrl: string): ScrapedFixture
 
     const dateNode = row.find(".date, [class*=date]").first();
     const structuredDate = dateNode.length
-      ? validDate(Number(dateNode.find(".h8, [class*=year]").first().text()), MONTHS[plain(dateNode.find("h6, [class*=month]").first().text()).replace(/\./g, "")] ?? 0, Number(dateNode.find("h5, [class*=day]").first().text()))
+      ? validDate(
+          Number(dateNode.find(".h8, [class*=year]").first().text()),
+          MONTHS[plain(dateNode.find("h6, [class*=month]").first().text()).replace(/\./g, "")] ?? 0,
+          Number(dateNode.find("h5, [class*=day]").first().text()),
+        )
       : null;
     const dataDate = row.attr("data-date") ?? row.find("[data-date]").first().attr("data-date") ?? "";
     const nearbyHeading = row.prevAll(".th1, [class*=heading]").first().text();
-    const date = structuredDate || parseDateText(dataDate, fallbackYear) || parseDateText(dateNode.text(), fallbackYear) || parseDateText(nearbyHeading, fallbackYear) || parseDateText(row.text(), fallbackYear);
+    const date =
+      structuredDate ||
+      parseDateText(dataDate, fallbackYear) ||
+      parseDateText(dateNode.text(), fallbackYear) ||
+      parseDateText(nearbyHeading, fallbackYear) ||
+      parseDateText(row.text(), fallbackYear);
     if (!date) continue;
 
-    const time = parseTime(row.attr("data-time") ?? "") || parseTime(dateNode.find(".h7, time, [class*=time]").first().text()) || parseTime(row.find("time, [class*=time], .matchday h4").first().text());
-    const stadium = normalizeLffText(row.find(".stadium, [class*=stadium], [class*=venue], [class*=location]").first().text());
+    const time =
+      parseTime(row.attr("data-time") ?? "") ||
+      parseTime(dateNode.find(".h7, time, [class*=time]").first().text()) ||
+      parseTime(row.find("time, [class*=time], .matchday h4").first().text());
+    const stadium = normalizeLffText(
+      row.find(".stadium, [class*=stadium], [class*=venue], [class*=location]").first().text(),
+    );
     const key = `${date}|${time ?? ""}|${clubs[0].name}|${clubs[1].name}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    fixtures.push({ date, time, home: clubs[0].name, away: clubs[1].name, homeLogo: clubs[0].logo, awayLogo: clubs[1].logo, stadium, played: clubs[0].score !== null && clubs[1].score !== null, homeScore: clubs[0].score, awayScore: clubs[1].score });
+    const externalId = row.attr("data-id") ?? row.attr("data-match-id") ?? null;
+    const protocolUrl = absoluteLffUrl(row.find('a[href*="/speles/"]').first().attr("href"), pageUrl);
+    fixtures.push({
+      externalId,
+      protocolUrl,
+      date,
+      time,
+      home: clubs[0].name,
+      away: clubs[1].name,
+      homeLogo: clubs[0].logo,
+      awayLogo: clubs[1].logo,
+      stadium,
+      played: clubs[0].score !== null && clubs[1].score !== null,
+      homeScore: clubs[0].score,
+      awayScore: clubs[1].score,
+    });
   }
 
   if (fixtures.length === 0) {
-    throw new Error(`LFF fixtures layout was not recognized (matches=${candidates.length}, club links=${scope.find('a[href*="/klubi/"]').length}, requested tab=${requestedTab ?? "none"})`);
+    throw new Error(
+      `LFF fixtures layout was not recognized (matches=${candidates.length}, club links=${scope.find('a[href*="/klubi/"]').length}, requested tab=${requestedTab ?? "none"})`,
+    );
   }
   return fixtures;
 }

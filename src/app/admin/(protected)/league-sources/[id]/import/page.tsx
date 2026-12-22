@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 
 import { db } from "@/db/client";
-import { games, leagueSources } from "@/db/schema";
+import { games, leagueSources } from "@/db/queries";
 import { backfillClubLogos } from "@/lib/club-logos";
 import { scrapeFixtures } from "@/lib/fixtures";
 import { isOlaine } from "@/lib/games";
@@ -11,11 +11,7 @@ import { cn } from "@/lib/utils";
 
 import { applyLffChanges, confirmImport } from "./actions";
 
-export default async function AdminLeagueSourceImportPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function AdminLeagueSourceImportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sourceId = Number(id);
 
@@ -29,14 +25,12 @@ export default async function AdminLeagueSourceImportPage({
     console.error(`Failed to fetch fixtures from ${source.url}:`, error);
     return (
       <div>
-        <h1 className="mb-2 text-2xl font-semibold text-black">
-          Ielādēt spēles: {source.label}
-        </h1>
+        <h1 className="mb-2 text-2xl font-semibold text-black">Ielādēt spēles: {source.label}</h1>
         <div className="rounded-none border border-club-red/20 bg-club-red/5 p-4 text-sm text-club-red">
           <p>
-            Neizdevās ielādēt spēles no šī URL. Pārliecinies, ka tas ir derīgs LFF spēļu saraksta
-            URL — atver savu sacensību lapu lff.lv, izvēlies pareizo grupu un atver
-            &quot;Visas spēles&quot; cilni, tad kopē šo URL:
+            Neizdevās ielādēt spēles no šī URL. Pārliecinies, ka tas ir derīgs LFF spēļu saraksta URL — atver
+            savu sacensību lapu lff.lv, izvēlies pareizo grupu un atver &quot;Visas spēles&quot; cilni, tad
+            kopē šo URL:
           </p>
           <div className="mt-4 overflow-hidden rounded-none border border-club-red/20">
             <Image
@@ -53,7 +47,7 @@ export default async function AdminLeagueSourceImportPage({
   }
 
   const candidates = fixtures.filter(
-    (fixture) => fixture.time !== null && (isOlaine(fixture.home) || isOlaine(fixture.away)),
+    (fixture) => fixture.time !== null && isOlaine(fixture.home) !== isOlaine(fixture.away),
   );
 
   // Backfill any club logos LFF has on file for the clubs seen here — skips
@@ -82,11 +76,15 @@ export default async function AdminLeagueSourceImportPage({
       location: games.location,
     })
     .from(games)
-    .where(and(eq(games.teamId, source.teamId), eq(games.source, "lff"), or(eq(games.leagueSourceId, source.id), isNull(games.leagueSourceId))));
+    .where(
+      and(
+        eq(games.teamId, source.teamId),
+        eq(games.source, "lff"),
+        or(eq(games.leagueSourceId, source.id), isNull(games.leagueSourceId)),
+      ),
+    );
 
-  const existingByKey = new Map(
-    existingGames.map((g) => [`${g.date}|${g.homeTeam}|${g.awayTeam}`, g]),
-  );
+  const existingByKey = new Map(existingGames.map((g) => [`${g.date}|${g.homeTeam}|${g.awayTeam}`, g]));
 
   const rows = candidates.map((fixture) => {
     const existing = existingByKey.get(`${fixture.date}|${fixture.home}|${fixture.away}`);
@@ -94,8 +92,10 @@ export default async function AdminLeagueSourceImportPage({
     const fixtureLocation = fixture.stadium || "Nav norādīts";
     const differs =
       existing !== undefined &&
-      (existing.startTime !== fixture.time || existing.location !== fixtureLocation ||
-        (fixture.played && (existing.homeScore !== fixture.homeScore || existing.awayScore !== fixture.awayScore)));
+      (existing.startTime !== fixture.time ||
+        existing.location !== fixtureLocation ||
+        (fixture.played &&
+          (existing.homeScore !== fixture.homeScore || existing.awayScore !== fixture.awayScore)));
     return { fixture, existing, alreadyImported, differs };
   });
 
@@ -116,9 +116,7 @@ export default async function AdminLeagueSourceImportPage({
 
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-semibold text-black">
-        Ielādēt spēles: {source.label}
-      </h1>
+      <h1 className="mb-2 text-2xl font-semibold text-black">Ielādēt spēles: {source.label}</h1>
       <p className="mb-2 text-sm text-black/55">
         Atrastas {candidates.length} FK Olaine spēles. Atzīmē, kuras pievienot, un apstiprini.
       </p>
@@ -163,16 +161,12 @@ export default async function AdminLeagueSourceImportPage({
               {rows.map(({ fixture, existing, alreadyImported, differs }, index) => {
                 const fixtureLocation = fixture.stadium || "Nav norādīts";
                 const timeDiffers = existing !== undefined && existing.startTime !== fixture.time;
-                const locationDiffers =
-                  existing !== undefined && existing.location !== fixtureLocation;
+                const locationDiffers = existing !== undefined && existing.location !== fixtureLocation;
 
                 return (
                   <tr
                     key={index}
-                    className={cn(
-                      "border-b border-black/10 last:border-0",
-                      differs && "bg-amber-50/60",
-                    )}
+                    className={cn("border-b border-black/10 last:border-0", differs && "bg-amber-50/60")}
                   >
                     <td className="p-4">
                       <input
@@ -181,6 +175,8 @@ export default async function AdminLeagueSourceImportPage({
                         disabled={alreadyImported}
                         defaultChecked={!alreadyImported}
                         value={JSON.stringify({
+                          externalId: fixture.externalId,
+                          protocolUrl: fixture.protocolUrl,
                           homeTeam: fixture.home,
                           awayTeam: fixture.away,
                           date: fixture.date,
@@ -194,9 +190,7 @@ export default async function AdminLeagueSourceImportPage({
                     <td className="p-4 text-black">{fixture.date}</td>
                     <td className="p-4 text-black/55">
                       {timeDiffers && (
-                        <span className="mr-1.5 text-black/45 line-through">
-                          {existing.startTime}
-                        </span>
+                        <span className="mr-1.5 text-black/45 line-through">{existing.startTime}</span>
                       )}
                       <span className={timeDiffers ? "font-semibold text-amber-700" : undefined}>
                         {fixture.time}
@@ -206,13 +200,18 @@ export default async function AdminLeagueSourceImportPage({
                     <td className="p-4 text-black/55">{fixture.away}</td>
                     <td className="p-4 text-black/55">
                       {fixture.played ? `${fixture.homeScore} : ${fixture.awayScore}` : "—"}
-                      {existing && fixture.played && (existing.homeScore !== fixture.homeScore || existing.awayScore !== fixture.awayScore) && <span className="ml-2 text-black/45 line-through">{existing.homeScore ?? "—"} : {existing.awayScore ?? "—"}</span>}
+                      {existing &&
+                        fixture.played &&
+                        (existing.homeScore !== fixture.homeScore ||
+                          existing.awayScore !== fixture.awayScore) && (
+                          <span className="ml-2 text-black/45 line-through">
+                            {existing.homeScore ?? "—"} : {existing.awayScore ?? "—"}
+                          </span>
+                        )}
                     </td>
                     <td className="p-4 text-black/55">
                       {locationDiffers && (
-                        <span className="mr-1.5 text-black/45 line-through">
-                          {existing.location}
-                        </span>
+                        <span className="mr-1.5 text-black/45 line-through">{existing.location}</span>
                       )}
                       <span className={locationDiffers ? "font-semibold text-amber-700" : undefined}>
                         {fixture.stadium || "—"}

@@ -145,10 +145,26 @@ name.
 ## Scheduled jobs
 
 *Checked* (`crontab -l`): every 6 hours at :15 the LFF fixture sync (`POST /api/cron/sync-fixtures` with
-`CRON_SECRET`) runs for each site, logging to `~/cron-sync.log` (FK) and `~/cron-sync_afa_olaine.log` (AFA). The
-top-scorer sync is not scheduled.
+`CRON_SECRET`) runs for each site, logging to `~/cron-sync.log` (FK) and `~/cron-sync_afa_olaine.log` (AFA). Player totals come from recorded match events.
 
-## Database changes
+## FK upgrade from 0.1.4 to 1.1.0
+
+Stop the FK application and scheduled writes before this upgrade. Keep the previous
+application release available for rollback. Run the backup script and install the
+pinned packages. Run `npm run db:preflight` and review the counts from its temporary
+copy. The migration command also runs this rehearsal automatically for a legacy
+database. Resolve any refusal before switching versions. Run `npm run db:migrate`,
+`npm run db:check-references` and `npm run build:hosting` with writers stopped.
+For FK 1.1.0, use a unique temporary `ADMIN_PASSWORD` for the first login as
+`admin` when the accounts table is empty. Change it in the password form and
+remove the temporary environment value after setup. Existing accounts keep their
+database passwords. All previous shared sessions must sign in again.
+
+Restart the application and check the admin roster, calendar and match list before
+resuming cron. If the build or checks fail, restore the previous database and
+application release together before resuming writes.
+
+## Routine database changes
 
 1. Back up: `bash scripts/backup-db.sh` (prints `TS` and the rollback command).
 2. Install packages if `package-lock.json` changed (a new database release always changes it).

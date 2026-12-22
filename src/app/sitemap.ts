@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
-import { eq } from "drizzle-orm";
+import { and, inArray, eq } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { articles, clubPages, events } from "@/db/schema";
+import { teams, games, articles, clubPages, events } from "@/db/queries";
 import { articlePath } from "@/lib/article-path";
 import { eventPath } from "@/lib/events";
 import { getSiteUrl } from "@/lib/site-url";
@@ -22,11 +22,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/kalendars`, changeFrequency: "daily", priority: 0.6 },
   ];
 
-  const [rows, pageRows, eventRows] = await Promise.all([
+  const [rows, pageRows, matchRows, eventRows] = await Promise.all([
     db.select({ id: articles.id, slug: articles.slug, createdAt: articles.createdAt }).from(articles),
-    db.select({ slug: clubPages.slug, updatedAt: clubPages.updatedAt, images: clubPages.images })
+    db
+      .select({ slug: clubPages.slug, updatedAt: clubPages.updatedAt, images: clubPages.images })
       .from(clubPages)
       .where(eq(clubPages.isPublished, true)),
+    db
+      .selectDistinct({ id: games.id })
+      .from(games)
+      .innerJoin(teams, eq(games.teamId, teams.id))
+      .where(and(eq(teams.isActive, true), inArray(games.status, ["normal", "technical"]))),
     db.select({ id: events.id, title: events.title, image: events.image }).from(events),
   ]);
   const articleRoutes: MetadataRoute.Sitemap = rows.map((row) => ({
@@ -51,5 +57,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(row.image ? { images: [new URL(row.image, siteUrl).href] } : {}),
   }));
 
-  return [...staticRoutes, ...articleRoutes, ...clubPageRoutes, ...eventRoutes];
+  return [
+    ...staticRoutes,
+    ...articleRoutes,
+    ...clubPageRoutes,
+    ...eventRoutes,
+    ...matchRows.map(({ id }) => ({ url: `${siteUrl}/speles/${id}` })),
+  ];
 }

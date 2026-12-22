@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/db/client";
-import { pollOptions } from "@/db/schema";
+import { pollOptions } from "@olaine/database/schema";
 
 /** Public vote for a homepage poll card — no auth, one vote per click;
  *  duplicate-vote prevention is handled client-side (localStorage) since

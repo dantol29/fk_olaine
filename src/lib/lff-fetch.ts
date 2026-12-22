@@ -13,7 +13,10 @@ export async function fetchLffHtml(url: string, resource: string): Promise<strin
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const response = await fetch(parsedUrl, {
-        next: { revalidate: 3600 },
+        redirect: "error",
+        ...(resource === "protocol" || resource === "fixtures"
+          ? { cache: "no-store" as const }
+          : { next: { revalidate: 3600 } }),
         headers: {
           Accept: "text/html,application/xhtml+xml",
           "Accept-Language": "lv-LV,lv;q=0.9,en;q=0.7",
@@ -23,7 +26,8 @@ export async function fetchLffHtml(url: string, resource: string): Promise<strin
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const type = response.headers.get("content-type")?.toLowerCase() ?? "";
-      if (type && !type.includes("html") && !type.includes("xhtml")) throw new Error(`unexpected content type ${type}`);
+      if (type && !type.includes("html") && !type.includes("xhtml"))
+        throw new Error(`unexpected content type ${type}`);
       const html = await response.text();
       if (html.length < 500) throw new Error("response was unexpectedly short");
       if (html.length > MAX_RESPONSE_BYTES) throw new Error("response was unexpectedly large");
@@ -41,10 +45,17 @@ export async function fetchLffHtml(url: string, resource: string): Promise<strin
 }
 
 export function normalizeLffText(value: string): string {
-  return value.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  return value
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function absoluteLffUrl(value: string | undefined, pageUrl: string): string | null {
   if (!value) return null;
-  try { return new URL(value, pageUrl).href; } catch { return null; }
+  try {
+    return new URL(value, pageUrl).href;
+  } catch {
+    return null;
+  }
 }

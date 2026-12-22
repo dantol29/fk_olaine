@@ -2,9 +2,9 @@ import "server-only";
 import { asc } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { partners } from "@/db/schema";
+import { type Partner, partners } from "@/db/queries";
 
-export type Partner = typeof partners.$inferSelect;
+export type { Partner } from "@/db/queries";
 
 /** All partners, in display order — shared by the homepage marquee and
  *  the site footer. */

@@ -7,7 +7,7 @@ import { JoinTeamCta } from "@/components/join-team-cta";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { db } from "@/db/client";
-import { clubPages } from "@/db/schema";
+import { clubPages } from "@/db/queries";
 import { ClubPageGallery } from "@/components/club-page-gallery";
 import { parseClubPageMedia } from "@/lib/club-page-media";
 import { sanitizeRichText } from "@/lib/rich-text";

@@ -1,18 +1,15 @@
+import { news } from "@/db/queries";
 import { Newspaper, Pencil } from "lucide-react";
 import Image from "next/image";
 import { AdminLink } from "@/components/admin/admin-link";
 
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { db } from "@/db/client";
 
 import { deleteArticle } from "./actions";
 
 export default async function AdminArticlesPage() {
-  const rows = await db.query.articles.findMany({
-    with: { team: true },
-    orderBy: (articles, { desc }) => [desc(articles.date), desc(articles.createdAt)],
-  });
+  const rows = await news(undefined,-1,true);
 
   return (
     <div>

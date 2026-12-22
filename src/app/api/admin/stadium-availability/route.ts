@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
   try {
     // Include the previous day to catch overnight bookings.
     const previous = new Date(date); previous.setUTCDate(previous.getUTCDate() - 1);
-    const events = await getScheduleForRange(previous, lastDay);
+    const events = await getScheduleForRange(previous, lastDay,true);
     const dayStart = rigaWallClockToUtc(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate(), 0, 0);
     const next = new Date(lastDay); next.setUTCDate(next.getUTCDate() + 1);
     const dayEnd = rigaWallClockToUtc(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), 0, 0);

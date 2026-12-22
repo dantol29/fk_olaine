@@ -1,13 +1,12 @@
 import "server-only";
 import { cache } from "react";
-import { desc, eq, ne } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 
-import { db } from "@/db/client";
-import { articles } from "@/db/schema";
+import { news, type ArticleRow, articles } from "@/db/queries";
 import { articleAddress, articleIdFromAddress, articlePath } from "@/lib/article-path";
 import { formatArticleDate, type Article } from "@/lib/jaunumi";
 
-type ArticleRow = typeof articles.$inferSelect;
+
 type AuthorCoach =
   | { name: string; position: string; photoUrl: string | null }
   | null
@@ -35,10 +34,7 @@ function rowToArticle(row: ArticleRow, teamName: string | null, authorCoach: Aut
 
 /** All articles for the /jaunumi directory, newest first. */
 export async function getArticles(): Promise<Article[]> {
-  const rows = await db.query.articles.findMany({
-    with: { team: true, authorCoach: true },
-    orderBy: [desc(articles.date), desc(articles.createdAt)],
-  });
+  const rows = await news();
   return rows.map((row) => rowToArticle(row, row.team?.name ?? null, row.authorCoach));
 }
 
@@ -46,7 +42,7 @@ export async function getArticles(): Promise<Article[]> {
  *  and the page body share one lookup. */
 export const getArticleByAddress = cache(
   async (address: string): Promise<{ article: Article; isCurrentAddress: boolean } | null> => {
-    const find = (where: ReturnType<typeof eq>) => db.query.articles.findFirst({ where, with: { team: true, authorCoach: true } });
+    const find = (where: ReturnType<typeof eq>) => news(where,1).then(rows=>rows[0]);
     const toResult = (row: NonNullable<Awaited<ReturnType<typeof find>>>) => ({
       article: rowToArticle(row, row.team?.name ?? null, row.authorCoach),
       isCurrentAddress: articleAddress(row) === address,
@@ -67,11 +63,7 @@ export async function getRelatedArticles(
   excludeSlug: string,
   limit = 4,
 ): Promise<{ slug: string; path: string; title: string; date: string; image: string }[]> {
-  const rows = await db.query.articles.findMany({
-    where: ne(articles.slug, excludeSlug),
-    orderBy: [desc(articles.date), desc(articles.createdAt)],
-    limit,
-  });
+  const rows = await news(ne(articles.slug, excludeSlug),limit);
   return rows.map((row) => ({
     slug: row.slug,
     path: articlePath(row),

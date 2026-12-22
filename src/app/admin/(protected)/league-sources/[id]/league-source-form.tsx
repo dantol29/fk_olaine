@@ -6,14 +6,14 @@ import Image from "next/image";
 import { createLeagueSource, updateLeagueSource } from "../actions";
 
 type LeagueSource = {
-  id: number;
+  id: number;isScheduled:boolean;seasonName:string;
   teamId: number;
   label: string;
   logoUrl: string | null;
   url: string;
   standingsUrl: string | null;
   topScorersUrl: string | null;
-  displayOrder: number;
+  displayOrder: number|null;
 };
 type TeamOption = { id: number; name: string };
 
@@ -116,9 +116,7 @@ export function LeagueSourceForm(
         />
       </label>
       <p className="mt-1.5 text-xs text-black/45">
-        Tas pats sacensību lapā, bet uz &quot;Vārtu guvēji&quot; cilnes. Ja aizpildīts, šīs komandas
-        spēlētāju gūto vārtu skaits tiek sinhronizēts no LFF (pēc vārda sakritības, tikai skaits —
-        fotogrāfijas un citi lauki netiek mainīti).
+        Saite uz LFF sacensību sadaļu “Vārtu guvēji”. Spēlētāju statistiku aprēķina no spēļu protokoliem.
       </p>
 
       <label className="mt-4 block text-sm font-semibold text-black">
@@ -135,6 +133,8 @@ export function LeagueSourceForm(
         Mazāks skaitlis parādās pirmais mājaslapas līgu tabulā.
       </p>
 
+      <label className="my-4 flex items-center gap-2 text-sm"><input type="checkbox" name="scheduled" defaultChecked={source?.isScheduled??true}/>Automātiski sinhronizēt aktīvajā sezonā</label>
+      {source&&<p className="text-sm text-black/60">Sezona: {source.seasonName}</p>}
       {state?.error && <p className="mt-3 text-sm font-semibold text-club-red">{state.error}</p>}
 
       <button

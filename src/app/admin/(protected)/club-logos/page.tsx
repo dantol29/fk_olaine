@@ -1,18 +1,16 @@
+import {listLogos} from "@/db/logos";
 import { Pencil } from "lucide-react";
 import Image from "next/image";
 import { AdminLink } from "@/components/admin/admin-link";
 
 import { DeleteButton } from "@/components/admin/delete-button";
 import { AdminSearch } from "@/components/admin/admin-search";
-import { db } from "@/db/client";
+
 
 import { deleteClubLogo } from "./actions";
 
 export default async function AdminClubLogosPage() {
-  const rows = await db.query.clubLogos.findMany({
-    with: { names: true },
-    orderBy: (clubLogos, { asc }) => [asc(clubLogos.id)],
-  });
+const rows=await listLogos();
 
   return (
     <div>

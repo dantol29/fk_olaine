@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { asc } from "drizzle-orm";
-import { db } from "@/db/client";
-import { teams as teamsTable } from "@/db/schema";
+import { publicTeamOptions } from "@/db/queries";
 
 import { GamesDirectory } from "@/components/games-directory";
 import { JoinTeamCta } from "@/components/join-team-cta";
@@ -25,10 +23,10 @@ export default async function SpelesPage() {
   const [games, leagues, teams] = await Promise.all([
     getAllGamesFromDb(),
     getLeagueStandingsForDisplay(),
-    db.select({ id: teamsTable.id, name: teamsTable.name }).from(teamsTable).orderBy(asc(teamsTable.sort), asc(teamsTable.name)),
+    publicTeamOptions(),
   ]);
 
-  const upcomingForSchema = games.filter((game) => !game.isPast).slice(0, 20);
+  const upcomingForSchema = games.filter((game) => game.currentSeason && !game.isPast).slice(0, 20);
   const gamesJsonLd =
     upcomingForSchema.length > 0
       ? {
@@ -39,6 +37,7 @@ export default async function SpelesPage() {
             position: index + 1,
             item: {
               "@type": "SportsEvent",
+              url:`${SITE_URL}/speles/${game.id}`,
               name: `${game.home.name} - ${game.away.name}`,
               startDate: `${game.rawDate}T${game.time}:00`,
               eventStatus: "https://schema.org/EventScheduled",
@@ -61,7 +60,7 @@ export default async function SpelesPage() {
         {gamesJsonLd && (
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(gamesJsonLd) }}
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(gamesJsonLd).replaceAll("<","\\u003c") }}
           />
         )}
         <Suspense><GamesDirectory games={games} leagues={leagues} teams={teams} /></Suspense>
